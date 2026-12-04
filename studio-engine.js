@@ -62,7 +62,9 @@
   function summary(index) {
     const c=polygons[index]; if(!c) return null;
     const xs=c.poly.map(p=>p[0]),zs=c.poly.map(p=>p[1]);
-    return {index,id:index+1,sides:c.poly.length,width:Math.max(...xs)-Math.min(...xs),length:Math.max(...zs)-Math.min(...zs),depth:cellGeometry(index).depth,gap:state.gap/1000,minEdge:Math.min(...c.poly.map((p,i)=>Math.hypot(p[0]-c.poly[(i+1)%c.poly.length][0],p[1]-c.poly[(i+1)%c.poly.length][1])))};
+    const geometry=cellGeometry(index);
+    const edges=[geometry.outer,geometry.inner].flatMap(poly=>poly.map((p,i)=>Math.hypot(...p.map((v,j)=>v-poly[(i+1)%poly.length][j]))));
+    return {index,id:index+1,sides:c.poly.length,width:Math.max(...xs)-Math.min(...xs),length:Math.max(...zs)-Math.min(...zs),depth:geometry.depth,gap:state.gap/1000,minEdge:Math.min(...edges)};
   }
   function boundsPoints() {
     const points=polygons.flatMap((_,i)=>{const g=cellGeometry(i);return [...g.outer,...g.inner];});
