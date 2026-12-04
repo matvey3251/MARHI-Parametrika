@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f1f5fb">
+  <meta name="description" content="Конфигуратор соединений ячеистого потолка FORMA. Геометрия узла, сборка, изготовление и экспорт деталей.">
+  <title>FORMA — соединения ячеистого потолка</title>
+  <link rel="stylesheet" href="connectors.css">
+  <link rel="stylesheet" href="theme.css?v=blue-1">
+  <script defer src="theme.js?v=blue-1"></script>
+  <script defer src="earcut.js"></script>
+  <script defer src="joint-solid.js"></script>
+  <script defer src="rhino-camera.js?v=ergonomics-1"></script>
+  <script defer src="stl-export.js"></script>
+  <script defer src="connectors-model.js"></script>
+  <script defer src="connectors.js"></script>
+</head>
+<body class="connectors-page">
+  <a class="joint-skip" href="#joint-main">Перейти к конфигуратору</a>
+  <header class="joint-header">
+    <a class="joint-brand" href="index.html">FORMA<span>Конструктивные соединения</span></a>
+    <nav aria-label="Модели потолка">
+      <a href="ceiling-original.html">Исходный потолок</a>
+      <a href="ceiling-recesses-down.html">Углубления вниз</a>
+    </nav>
+  </header>
+  <main id="joint-main" class="joint-main">
+    <div class="joint-intro">
+      <div>
+        <h1>Соединение под вашу конструкцию</h1>
+        <p>Выберите узел, настройте размеры и изучите порядок сборки.</p>
+      </div>
+      <p class="joint-prototype">Предсерийный прототип</p>
+    </div>
+
+    <div class="joint-layout">
+      <aside class="joint-controls-panel" aria-labelledby="joint-settings-title">
+        <h2 id="joint-settings-title">Параметры узла</h2>
+        <div class="joint-field">
+          <label for="joint-type">Тип соединения</label>
+          <select id="joint-type">
+            <option value="key">Сдвижной мост со стопором</option>
+            <option value="clip">Защёлка</option>
+            <option value="bolt">Болтовое соединение</option>
+            <option value="hinge">Шарнир</option>
+            <option value="lace">Шнуровка</option>
+          </select>
+        </div>
+        <div class="joint-field">
+          <label for="joint-material">Материал</label>
+          <select id="joint-material">
+            <option value="PETG">PETG</option>
+            <option value="PLA">PLA</option>
+            <option value="paper">Бумага</option>
+          </select>
+        </div>
+        <div id="joint-controls"></div>
+        <p class="joint-note">Проверка геометрии не подтверждает несущую способность соединения.</p>
+      </aside>
+
+      <section class="joint-model-panel" aria-labelledby="joint-model-title">
+        <div class="joint-model-heading">
+          <h2 id="joint-model-title">Модель соединения</h2>
+          <div class="joint-views" role="group" aria-label="Ракурс модели">
+            <button type="button" class="joint-button is-active" data-joint-view="perspective" aria-pressed="true">Перспектива</button>
+            <button type="button" class="joint-button" data-joint-view="top" aria-pressed="false">Сверху</button>
+            <button type="button" class="joint-button" data-joint-view="side" aria-pressed="false">Сбоку</button>
+            <button type="button" class="joint-button" id="joint-fit">Вписать</button>
+          </div>
+        </div>
+        <div id="joint-stage" class="joint-stage">
+          <canvas id="joint-canvas" aria-label="Трёхмерная модель выбранного соединения"></canvas>
+        </div>
+        <div class="joint-view-options">
+          <label for="joint-explode" class="joint-explode-label">Разнести детали</label>
+          <input type="range" id="joint-explode" min="0" max="1" step="0.01" value="0">
+          <label class="joint-check"><input type="checkbox" id="joint-section">Показать разрез</label>
+        </div>
+        <p id="joint-status" class="joint-status" role="status" aria-live="polite"></p>
+        <div id="joint-errors" class="joint-errors" role="alert"></div>
+        <div id="joint-metrics" class="joint-metrics" aria-label="Размеры и характеристики узла"></div>
+      </section>
+    </div>
+
+    <section class="joint-engineering" aria-labelledby="joint-engineering-title">
+      <h2 id="joint-engineering-title">Разработка и сборка</h2>
+      <div class="joint-tabs" role="tablist" aria-label="Инженерные сведения">
+        <button type="button" id="joint-tab-assembly" role="tab" aria-selected="true" aria-controls="joint-panel-assembly" data-joint-tab="assembly">Сборка</button>
+        <button type="button" id="joint-tab-bom" role="tab" aria-selected="false" aria-controls="joint-panel-bom" tabindex="-1" data-joint-tab="bom">Детали</button>
+        <button type="button" id="joint-tab-manufacture" role="tab" aria-selected="false" aria-controls="joint-panel-manufacture" tabindex="-1" data-joint-tab="manufacture">Изготовление</button>
+        <button type="button" id="joint-tab-testing" role="tab" aria-selected="false" aria-controls="joint-panel-testing" tabindex="-1" data-joint-tab="testing">Испытание</button>
+      </div>
+      <section id="joint-panel-assembly" class="joint-tab-panel" role="tabpanel" aria-labelledby="joint-tab-assembly" data-joint-panel="assembly">
+        <div id="joint-assembly"></div>
+      </section>
+      <section id="joint-panel-bom" class="joint-tab-panel" role="tabpanel" aria-labelledby="joint-tab-bom" data-joint-panel="bom" hidden>
+        <div class="joint-table-scroll">
+          <table class="joint-bom-table">
+            <caption>Состав соединения</caption>
+            <thead><tr><th scope="col">Деталь</th><th scope="col">Количество</th><th scope="col">Материал</th><th scope="col">Изготовление</th></tr></thead>
+            <tbody id="joint-bom"></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="joint-panel-manufacture" class="joint-tab-panel" role="tabpanel" aria-labelledby="joint-tab-manufacture" data-joint-panel="manufacture" hidden>
+        <div id="joint-manufacture"></div>
+      </section>
+      <section id="joint-panel-testing" class="joint-tab-panel" role="tabpanel" aria-labelledby="joint-tab-testing" data-joint-panel="testing" hidden>
+        <div id="joint-testing"></div>
+      </section>
+    </section>
+
+    <div class="joint-documentation-grid">
+      <section class="joint-drawing-panel" aria-labelledby="joint-drawing-title">
+        <div class="joint-section-heading">
+          <h2 id="joint-drawing-title">Размерный разрез</h2>
+          <button type="button" class="joint-button" id="joint-export-svg">Скачать SVG</button>
+        </div>
+        <div id="joint-drawing" class="joint-drawing" aria-label="Размерный разрез соединения"></div>
+      </section>
+      <section class="joint-export-panel" aria-labelledby="joint-export-title">
+        <h2 id="joint-export-title">Файлы для изготовления</h2>
+        <button type="button" class="joint-button joint-primary" id="joint-export-stl">Скачать печатные детали STL</button>
+        <label for="joint-part-select">Отдельная деталь</label>
+        <div class="joint-part-row">
+          <select id="joint-part-select" aria-label="Деталь для экспорта"></select>
+          <button type="button" class="joint-button" id="joint-export-part">Скачать STL</button>
+        </div>
+        <div class="joint-project-files">
+          <button type="button" class="joint-button" id="joint-export-json">Сохранить параметры JSON</button>
+          <label class="joint-upload" for="joint-import">Загрузить параметры JSON</label>
+          <input type="file" id="joint-import" accept="application/json,.json">
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

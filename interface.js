@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const groups = [['Потолки',[['ceiling-original.html','Исходная форма'],['ceiling-recesses-down.html','Углубления вниз']]]];
+  const groups = [['Потолки',[['ceiling-original.html','Исходная форма'],['ceiling-recesses-down.html','Углубления вниз']]],['Конструкция',[['connectors.html','Соединения ячеек']]]];
   const nav = document.createElement('nav');
   nav.className = 'project-nav';
   nav.setAttribute('aria-label','Навигация проекта');
