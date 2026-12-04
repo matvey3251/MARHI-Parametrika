@@ -114,7 +114,7 @@ document.getElementById('generate-pattern').onclick=generatePattern;
 document.getElementById('generate-attractor').onclick=generateAttractor;
 try{const saved=JSON.parse(localStorage.getItem('forma-ceiling-v2'));if(saved)state=validate(saved)}catch{};document.getElementById('paper-open').onclick=()=>{const index=+document.getElementById('paper-cell').value,c=polygons[index],influence=c.f,d=state.depth*(state.rules.depth?1-state.depthGain+state.depthGain*influence:1),opening=Math.min(.65,state.opening*(state.rules.opening?1-state.openingGain*influence:1));const payload={format:'forma-cell',id:index+1,poly:c.poly,center:c.p,depth:d,opening,inverted:false,flattened:state.rules.wave};location.href='cell-paper-template.html#'+encodeURIComponent(JSON.stringify(payload))};
 document.getElementById('camera-reset').onclick=()=>{angle=-.38;tilt=.55;zoom=1;camera.reset(state);draw()};ui();build();draw();
-</script><script src="controls.js?v=ergonomics-1" defer></script><script src="geometry-diagnostics.js" defer></script><script src="studio-engine.js" defer></script><script src="studio-tools.js" defer></script><script src="stl-export.js"></script><script>
+</script><script src="controls.js?v=ergonomics-1" defer></script><script src="geometry-diagnostics.js" defer></script><script src="studio-engine.js?v=ergonomics-2" defer></script><script src="studio-tools.js" defer></script><script src="stl-export.js"></script><script>
 FormaSTL.bind(document.getElementById('stl'),()=>{
   build();
   const mesh=new FormaSTL.Mesh();
