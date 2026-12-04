@@ -139,7 +139,7 @@
   }
   // Existing renderers keep ownership of their slider and input events.
   const enhance = () => {
-    if(document.querySelector('script[src="controls.js"]')) return;
+    if(document.querySelector('script[src^="controls.js"]')) return;
     document.querySelectorAll('input[type=range]').forEach(slider=>{
       const container = slider.closest('.control,.field');
       if(!container || container.querySelector('input[type=number]')) return;

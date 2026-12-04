@@ -2,6 +2,9 @@
 (() => {
   'use strict';
   const descriptions = {
+    gap: 'Минимальное расстояние между внешними контурами соседних вставок в плане, в миллиметрах.',
+    frameThickness: 'Толщина посадочного каркаса в миллиметрах.',
+    sides: 'Количество сторон правильного многоугольника. Плотная адаптивная раскладка доступна для 3 и 4 сторон.',
     width: 'Поперечный размер потолка в метрах.',
     length: 'Продольный размер потолка в метрах.',
     depth: 'Базовая глубина складки. Правило «Глубже к аттрактору» изменяет её по поверхности.',
@@ -38,6 +41,27 @@
     const title = Array.from(label.childNodes)
       .filter(node => node.nodeType === Node.TEXT_NODE)
       .map(node => node.textContent).join('').trim();
+    const titleNode = document.createElement('span');
+    titleNode.className = 'control-title';
+    titleNode.textContent = title;
+    titleNode.title = 'Двойное нажатие — вернуть исходное значение';
+    titleNode.tabIndex = 0;
+    titleNode.setAttribute('role', 'button');
+    titleNode.setAttribute('aria-label', title + ': вернуть исходное значение');
+    range.setAttribute('aria-label', title);
+    [...label.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).forEach(node => node.remove());
+    label.prepend(titleNode);
+    const resetValue = () => {
+      const value = window.CeilingStudio?.defaults[key];
+      if (range.disabled || !Number.isFinite(value)) return;
+      range.value = value;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      range.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    titleNode.addEventListener('dblclick', event => {event.preventDefault();resetValue();});
+    titleNode.addEventListener('keydown', event => {
+      if(event.key === 'Enter' || event.key === ' ') {event.preventDefault();resetValue();}
+    });
     const unit = output.textContent.replace(/^[\s\d.,+−-]+/, '').trim();
     const editor = document.createElement('span');
     editor.className = 'control-value-editor';
@@ -67,6 +91,19 @@
       help.id = range.id + '-help';
       help.textContent = descriptions[key];
       container.append(help);
+      const helpButton = document.createElement('button');
+      helpButton.type = 'button';
+      helpButton.className = 'control-help-toggle';
+      helpButton.textContent = '?';
+      helpButton.setAttribute('aria-label', 'Подсказка: ' + title);
+      helpButton.setAttribute('aria-expanded', 'false');
+      helpButton.setAttribute('aria-controls', help.id);
+      titleNode.after(helpButton);
+      helpButton.addEventListener('click', event => {
+        event.preventDefault();
+        const open = container.classList.toggle('help-open');
+        helpButton.setAttribute('aria-expanded', String(open));
+      });
       range.setAttribute('aria-describedby', help.id);
       number.setAttribute('aria-describedby', help.id);
     }

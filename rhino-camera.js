@@ -12,6 +12,17 @@
       this.target=[0,3.5-state.drop/2,0];this.yaw=-.38;this.pitch=.55;
       this.distance=Math.hypot(state.width/2,state.length/2,state.drop+state.depth+.35)/Math.sin(Math.PI/7.2)*1.2;
     }
+    fit(points,width,height,occupancy=.8){
+      if(!points.length||width<2||height<2)return;
+      const bounds=[0,1,2].map(axis=>[Math.min(...points.map(p=>p[axis])),Math.max(...points.map(p=>p[axis]))]);
+      this.target=bounds.map(([lo,hi])=>(lo+hi)/2);
+      const {right,up,forward}=this.basis(),f=this.focal(height);
+      const halfW=width*occupancy/2,halfH=height*occupancy/2;
+      this.distance=Math.max(.03,...points.map(point=>{
+        const v=point.map((x,i)=>x-this.target[i]),x=dot(v,right),y=dot(v,up),z=dot(v,forward);
+        return Math.max(Math.abs(x)*f/halfW-z,Math.abs(y)*f/halfH-z,this.near*2-z);
+      }));
+    }
     space(point){
       const b=this.basis(),v=point.map((x,i)=>x-this.target[i]);
       return [dot(v,b.right),dot(v,b.up),dot(v,b.forward)+this.distance];
