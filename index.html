@@ -1,24 +1,54 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="FORMA — архитектура и параметрическое проектирование. Создайте свой вариант ячеистого потолка в интерактивном конфигураторе.">
-<meta name="theme-color" content="#242b27">
-<title>FORMA — пространство начинается с формы</title>
-<link rel="stylesheet" href="landing.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FORMA — интерактивное исследование параметрического потолка. Выберите модель и настройте геометрию, аттрактор, подвесы и свет.">
+  <meta name="theme-color" content="#f3f0e9">
+  <title>FORMA — архитектура формы</title>
+  <link rel="stylesheet" href="landing.css">
 </head>
 <body>
-<main class="welcome">
-<img class="interior" src="assets/ceiling-interior.jpg" alt="" fetchpriority="high">
-<div class="shade" aria-hidden="true"></div>
-<header class="masthead"><span class="brand">FORMA<span class="brand-dot">.</span></span><span class="discipline">Архитектура · Параметрическое проектирование</span></header>
-<section class="intro" aria-labelledby="welcome-title">
-<h1 id="welcome-title">Потолок под ваше пространство</h1>
-<p class="about">FORMA — студия параметрического проектирования. Задайте размеры потолка, подберите рисунок ячеек и посмотрите результат в 3D.</p>
-<a class="cta" href="#tools">Выбрать модель <span aria-hidden="true">→</span></a>
-</section>
-<footer class="caption"><div>Центр Помпиду в Меце · <a href="https://commons.wikimedia.org/wiki/File:Centre_Pompidou_in_Metz_(Frankreich)_-_Innenansicht.JPG">Фото Guido Radig</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · кадрировано</div></footer>
-</main>
-<section class="project-tools" id="tools"><div class="tools-heading"><h2>Выберите модель потолка</h2></div><div class="tools-grid"><article><h3>Исходный потолок</h3><a href="ceiling-original.html">Открыть конфигуратор ↗</a></article><article><h3>Углубления вниз</h3><a href="ceiling-recesses-down.html">Открыть конфигуратор ↗</a></article></div></section></body>
+  <a class="skip-link" href="#content">Перейти к содержимому</a>
+  <header class="masthead">
+    <a class="brand" href="index.html" aria-label="FORMA, главная">FORMA<span>.</span></a>
+    <span class="discipline">Параметрическое проектирование</span>
+    <a class="header-link" href="#tools">Выбрать модель </a>
+  </header>
+  <main id="content">
+    <section class="hero" aria-labelledby="welcome-title">
+      <div class="hero-copy">
+        <p class="eyebrow">МАРХИ / Исследование потолка</p>
+        <h1 id="welcome-title">Пространство<br>начинается<br><em>с формы.</em></h1>
+        <p class="about">Ячеистый потолок, который меняется вместе с вашей идеей. Управляйте геометрией, глубиной складок и светом в интерактивной модели.</p>
+        <a class="cta" href="#tools">Перейти к моделям </a>
+      </div>
+      <figure class="hero-figure">
+        <img src="assets/ceiling-project.png" alt="Концепция ячеистого потолка в коридоре" fetchpriority="high">
+        <figcaption>Концепция потолка · визуализация из материалов проекта. Форму можно настроить в конфигураторе.</figcaption>
+      </figure>
+    </section>
+    <section class="models" id="tools" aria-labelledby="models-title">
+      <div class="section-heading">
+        <h2 id="models-title">Два направления.<br><em>Ваша геометрия.</em></h2>
+        <p>Выберите характер поверхности. В каждом конфигураторе доступны аттрактор, подвесы, свет и экспорт модели.</p>
+      </div>
+      <div class="model-grid">
+        <a class="model-card" href="ceiling-original.html">
+          <div class="card-top"><span>Исходная форма</span></div>
+          <h3>Ритм<br>складок</h3>
+          <p>Грани выступают из плоскости потолка. Линейный аттрактор управляет рисунком и глубиной ячеек.</p>
+          <span class="card-action">Открыть конфигуратор </span>
+        </a>
+        <a class="model-card model-card-deep" href="ceiling-recesses-down.html">
+          <div class="card-top"><span>Углубления вниз</span></div>
+          <h3>Глубина<br>поверхности</h3>
+          <p>Ячейки открываются углублениями вниз. Настраивайте контур, глубину и распределение теней.</p>
+          <span class="card-action">Открыть конфигуратор </span>
+        </a>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer"><a class="footer-brand" href="#content">FORMA.</a><span>Параметрический потолок / МАРХИ</span><a href="#tools">К моделям</a></footer>
+</body>
 </html>
