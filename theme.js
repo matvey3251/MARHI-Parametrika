@@ -8,7 +8,7 @@
     root.dataset.theme=theme;
     root.style.colorScheme=theme;
     const meta=document.querySelector('meta[name=theme-color]');
-    if(meta)meta.content=theme==='dark'?'#202823':'#f3f0e9';
+    if(meta)meta.content=theme==='dark'?'#111c30':'#f1f5fb';
     if(button) {
       const label=theme==='dark'?'Светлая тема':'Тёмная тема';
       button.querySelector('.theme-label').textContent=label;
