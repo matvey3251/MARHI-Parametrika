@@ -184,6 +184,7 @@
     isGridVisible:()=>grid,getGeometryVersion:()=>geometryVersion,getOrientation:()=>view==='model'?currentOrientation:null
   };
   document.getElementById('camera-reset').onclick=fit;
+  window.addEventListener('forma:theme',()=>draw());
   document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>emit('ceiling:camera')));
   // A fresh page opens framed; later slider changes and resize preserve the camera.
   camera.yaw=-.65;camera.pitch=.8;
