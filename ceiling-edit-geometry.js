@@ -28,6 +28,7 @@
   return{state:next,applied,limited:Math.abs(applied-delta)>1e-8};
  }
  function freeWarp(p,s){
+  if(p.room)return p.slice();
   if(!s.edit)return p.slice();const e=s.edit,u=(p[0]/s.width+.5),v=(p[2]/s.length+.5),weights=[(1-u)*(1-v),u*(1-v),u*v,(1-u)*v],out=p.slice();
   // Upper metalwork remains fixed; deformation fades up the suspension cables.
   const fade=Math.max(0,Math.min(1,(3.5-p[1])/Math.max(.05,s.drop)));

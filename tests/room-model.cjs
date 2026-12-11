@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),R=require('../room-model.js'),E=require('../ceiling-edit-geometry.js'),Camera=require('../rhino-camera.js');
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+for(const config of [R.defaults(),{...R.defaults(),width:2.4,length:9,height:3.75},{...R.defaults(),width:8,length:24,height:6}]){
+ const input={...config,cutaway:false},mesh=R.mesh(input),bounds=R.bounds(input),min=[0,1,2].map(i=>Math.min(...bounds.map(p=>p[i]))),max=[0,1,2].map(i=>Math.max(...bounds.map(p=>p[i])));
+ assert(mesh.length>500);const directions=new Set();
+ for(const f of mesh){assert.equal(f.v.length,3);const [a,b,c]=f.v,n=cross(b.map((v,i)=>v-a[i]),c.map((v,i)=>v-a[i]));assert(Math.hypot(...n)>1e-10);directions.add(n.map(v=>Math.abs(v)>1e-8?1:0).join(','));
+  for(const p of f.v){assert(p.room);assert(p.every(Number.isFinite));p.forEach((v,i)=>assert(v>=min[i]-1e-8&&v<=max[i]+1e-8));assert.deepEqual(E.warp(p,{width:2,length:8,drop:.5,edit:E.clean({edges:[[.3,.2,.1]]})}),p.slice(),'Room stays fixed when ceiling deforms');}
+  for(const uv of f.uv){assert(uv[2]>0);assert(uv.every(Number.isFinite));assert(uv[0]/uv[2]>=0&&uv[0]/uv[2]<=1);assert(uv[1]/uv[2]>=0&&uv[1]/uv[2]<=1);}
+ }
+ assert(directions.size>=3,'Real non-coplanar room geometry');
+ for(const z of [-3.8,0,3.8])for(const x of [-.18,.18])assert(mesh.some(f=>f.v.some(p=>Math.abs(p[0]-(x-.011))<1e-8&&Math.abs(p[1]-3.55)<1e-8&&Math.abs(p[2]-(z-.011))<1e-8)),'All six fixed rail positions connect to upper mounting rods');
+ assert(!R.mesh(config,[10,20,-20]).some(f=>f.side==='roof'||f.side==='right'));
+}
+for(const [material,quad]of Object.entries(R.patches))for(const [i,p]of [[0,[0,0]],[1,[1,0]],[2,[1,1]],[3,[0,1]]]){const uv=R.uv(material,...p);assert(Math.abs(uv[0]/uv[2]*600-quad[i][0])<1e-7);assert(Math.abs((1-uv[1]/uv[2])*800-quad[i][1])<1e-7);}
+const camera=new Camera();camera.distance=12;const p=[.3,2,1],q=camera.space(p),projected=camera.project(p,1000,700),f=camera.focal(700);assert(Math.abs((q[0]*2*f/1000/q[2]+1)*500-projected[0])<1e-8);assert(Math.abs((1-q[1]*2*f/700/q[2])*350-projected[1])<1e-8);
+// Test the WebGL submission path with an instrumented context, without browser/network access.
+let lastBuffer=[],redraws=0;const calls=[],gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,getAttribLocation:()=>0,bufferData(t,data){lastBuffer=Array.from(data);assert(lastBuffer.every(Number.isFinite));},drawArrays(mode,start,count){calls.push({mode,count});}},{get(o,k){if(k in o)return o[k];if(k===k.toUpperCase())return k;return()=>({});}});
+const canvas={style:{},setAttribute(){},getContext:()=>gl,addEventListener(){},remove(){}},sandbox={document:{createElement:()=>canvas,documentElement:{dataset:{}}},Image:class{set src(v){assert.equal(v,'assets/room-reference.jpg');this.onload();}},window:{dispatchEvent(){}},CustomEvent:class{},RoomModel:R,CeilingEdit:E};vm.createContext(sandbox);vm.runInContext(fs.readFileSync(__dirname+'/../room-renderer.js','utf8'),sandbox);
+const renderer=sandbox.RoomRenderer,s={room:R.defaults(),width:1.8,length:8,depth:.32,count:220,drop:.55,edit:E.clean(),cables:true,lightDirection:135,lightElevation:45,shadowStrength:.65,shadowSoftness:.45};assert(renderer.begin({prepend(){}},s,'model',()=>redraws++));assert(renderer.status().textured);renderer.render([{v:[[0,2.95,0],[.1,2.95,0],[0,2.95,.1]],kind:0}],s,camera,1000,700,1);assert(calls.some(c=>c.mode==='TRIANGLES'&&c.count>1500));assert(calls.some(c=>c.mode==='LINES'));assert(redraws>0);assert(!renderer.begin({},s,'photo',()=>{}));assert(!renderer.begin({},{...s,room:{...s.room,enabled:false}},'model',()=>{}));
+const overlay={width:1000,height:700},copies=[];assert.equal(renderer.snapshot(overlay),overlay);sandbox.document.createElement=()=>({getContext:()=>({drawImage(...args){copies.push(args);}})});renderer.begin({},s,'model',()=>redraws++);const shot=renderer.snapshot(overlay);assert.equal(shot.width,1000);assert.equal(shot.height,700);assert.equal(copies.length,2);assert.equal(copies[0][0],canvas);assert.equal(copies[1][0],overlay);
+console.log('Room: volumetric geometry, UV homographies from original photo, 6 ceiling-to-rail mounts, cutaway, static room coordinates, bounds and finite depth-tested WebGL submission passed.');

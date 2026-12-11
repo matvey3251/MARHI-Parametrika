@@ -72,6 +72,7 @@
       for(const {upper,lower}of CeilingEdit.cables(state))points.push(upper,lower);
       points.push(...CeilingEdit.rails(state).flatMap(f=>f.v));
     }
+    if(window.RoomModel&&state.room?.enabled&&view==='model')points.push(...RoomModel.bounds(state.room));
     return points;
   }
   function fit() {
