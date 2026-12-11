@@ -1,0 +1,19 @@
+@media screen{
+body.focused-workspace{grid-template-rows:56px 48px minmax(0,1fr)}
+.focused-workspace>header{height:56px;padding:0 22px}
+.focused-workspace .layout{grid-template-columns:270px minmax(0,1fr)}
+.focused-workspace .sidebar{padding:20px 16px}
+.focused-workspace .workspace{padding:0;gap:0;position:relative}
+.focused-workspace .topline,.focused-workspace .workspace>.stats{display:none}
+.focused-workspace .workspace>.stage{border:0;border-radius:0;min-height:0;width:100%;height:100%}
+.model-menu{position:absolute;top:14px;left:14px;z-index:8;color:var(--ink)}
+.model-menu>summary{list-style:none;padding:11px 16px;border:1px solid var(--line);border-radius:6px;background:var(--surface);cursor:pointer}
+.model-menu-body{background:var(--surface);border:1px solid var(--line);padding:12px;margin-top:6px;border-radius:6px;width:min(560px,calc(100vw - 310px));max-height:70vh;overflow:auto;box-shadow:0 8px 26px #14233b22}
+.model-menu .view-tools,.model-menu .studio-toolbar{position:static!important;display:flex;flex-wrap:wrap;margin:0 0 12px;padding:0;border:0;width:100%}
+.model-menu .toolbar{position:static!important;display:flex;flex-wrap:wrap}
+.edit-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:12px}
+.edit-bar select,.edit-bar button{padding:9px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:4px}
+.edit-note{font-size:12px;line-height:1.6;color:var(--muted);max-width:470px}
+.edit-status{position:absolute;top:16px;left:180px;right:110px;pointer-events:none;color:var(--ink);font-size:12px;text-shadow:0 1px var(--paper);z-index:3}
+@media(max-width:760px){.focused-workspace .layout{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,.8fr)}.focused-workspace .workspace{padding:0}.model-menu-body{width:calc(100vw - 40px)}.edit-status{top:66px;left:14px;right:14px}.focused-workspace>header{padding:0 14px}.focused-workspace .project-nav{padding:0 10px}.focused-workspace .settings-tabs button{font-size:12px;padding:0 9px}}
+}
