@@ -88,3 +88,46 @@ em { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; color: va
 .about,.section-heading p,.model-card p{font-size:16px}
 .header-link,.cta,.card-action{font-size:14px}
 .eyebrow,.card-top,.hero-figure figcaption,.site-footer span,.site-footer>a:last-child{font-size:12px}
+
+/* A single-screen entrance to the three project tools. */
+.home-screen{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.home-screen .masthead{padding:20px 0}
+.home-screen main{min-height:0}
+.home-screen .hero{height:100%;padding:28px 5vw;gap:5vw;grid-template-columns:1fr 1fr}
+.home-screen .hero-copy{padding:0;min-height:0;justify-content:center}
+.home-screen .eyebrow{margin-bottom:20px}
+.home-screen h1{font-size:clamp(34px,4.1vw,72px);line-height:1.04;letter-spacing:-2px;margin:0 0 20px;max-width:680px}
+.home-screen .about{font-size:clamp(14px,1vw,17px);line-height:1.65;max-width:500px}
+.home-screen .cta{font-size:17px;min-height:64px;min-width:290px;padding:18px 26px;margin-top:22px;gap:32px}
+.home-screen .hero-figure{min-height:0;overflow:hidden}
+.home-screen .hero-figure img{height:0;min-height:0;flex:1;object-position:60% 40%}
+.home-screen .hero-figure figcaption{flex:none;margin-bottom:0;font-size:11px}
+.quick-tools{margin-top:24px;width:100%;max-width:540px;scroll-margin-top:12px}
+.quick-tools>p{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted)}
+.quick-tools>a{display:grid;grid-template-columns:25px 1fr 20px;gap:14px;align-items:center;text-decoration:none;padding:11px 0;border-top:1px solid var(--line);transition:color .15s}
+.quick-tools>a:hover{color:var(--olive)}
+.tool-number{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.quick-tools strong{display:block;font-size:15px;font-weight:500}
+.quick-tools small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+@media(min-width:651px) and (max-height:740px){
+ .home-screen .hero{padding-top:18px;padding-bottom:18px}
+ .home-screen h1{font-size:clamp(32px,3.8vw,56px);margin-bottom:12px}
+ .home-screen .eyebrow{margin-bottom:12px}
+ .home-screen .cta{margin-top:14px;min-height:56px;padding:14px 22px}
+ .quick-tools{margin-top:16px}.quick-tools>a{padding:8px 0}
+}
+@media(max-width:650px){
+ .home-screen .masthead{padding:12px 0;gap:10px}
+ .home-screen .brand{font-size:22px;letter-spacing:3px}
+ .home-screen .header-link{font-size:12px;margin-left:auto}
+ .home-screen .hero{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(100px,23%);gap:14px;padding:18px 5vw}
+ .home-screen h1{font-size:clamp(28px,7vw,40px);letter-spacing:-1px;margin-bottom:12px}
+ .home-screen .eyebrow{font-size:10px;margin-bottom:12px}
+ .home-screen .about{font-size:13px;line-height:1.5}
+ .home-screen .cta{width:100%;min-width:0;min-height:52px;font-size:15px;margin-top:14px;padding:13px 18px}
+ .quick-tools{margin-top:16px}.quick-tools>a{padding:8px 0;gap:10px}
+ .quick-tools strong{font-size:14px}.quick-tools small{font-size:11px;margin-top:2px}
+ .home-screen .hero-figure figcaption{display:none}
+ .home-screen .hero-figure img{width:100%;object-position:50% 35%}
+}
+@media(max-height:650px){.home-screen{height:auto;min-height:100dvh}.home-screen .hero{min-height:540px}}
