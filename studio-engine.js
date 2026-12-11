@@ -69,9 +69,8 @@
   function boundsPoints() {
     const points=polygons.flatMap((_,i)=>{const g=cellGeometry(i);return [...g.outer,...g.inner];});
     if(state.cables) {
-      const w=state.width/2,l=state.length/2;
-      for(const z of [-l+.2,0,l-.2])for(const x of [-w,w]) points.push([Math.sign(x)*.18,3.5,z],[x,3.5-state.drop,z]);
-      for(const x of [-.23,.23])for(const z of [-l-.2,l+.2]) points.push([x,3.5,z]);
+      for(const {upper,lower}of CeilingEdit.cables(state))points.push(upper,lower);
+      points.push(...CeilingEdit.rails(state).flatMap(f=>f.v));
     }
     return points;
   }

@@ -9,7 +9,7 @@ function initialiseDirectEdit() {
  const menu=document.createElement('details');menu.className='model-menu';menu.innerHTML='<summary>Инструменты ▾</summary><div class="model-menu-body"></div>';stage.append(menu);const body=menu.lastElementChild;
  for(const [selector,title,open]of [['.view-tools','Вид',true],['.studio-toolbar','Слои и команды',false]]){const el=workspace.querySelector(selector);if(el){const group=document.createElement('details'),summary=document.createElement('summary');group.className='compact-tool-group';group.open=open;summary.textContent=title;group.append(summary,el);body.append(group);}}
  const bar=document.createElement('div');bar.className='edit-bar';bar.innerHTML='<button type="button">Сбросить перемещения</button>';body.append(bar);
- const help=document.createElement('details'),summary=document.createElement('summary'),note=document.createElement('p');help.className='compact-tool-help';summary.textContent='Как редактировать';note.textContent='ЛКМ по границе — выбрать край; затем тяните его или стрелку поперёк границы. Остальные линии границы фиксированы. Новые ячейки появляются со стороны расширения. ЛКМ по ячейке — движение X/Y/Z. ПКМ — вращение, Shift+ПКМ — сдвиг, колесо — приближение, Esc — снять выбор.';help.append(summary,note);body.append(help);
+ const help=document.createElement('details'),summary=document.createElement('summary'),note=document.createElement('p');help.className='compact-tool-help';summary.textContent='Как редактировать';note.textContent='ЛКМ по границе — выбрать край; затем тяните его или стрелку X / Y / Z. Остальные линии границы фиксированы. Новые ячейки появляются со стороны расширения. ЛКМ по ячейке — движение X/Y/Z. ПКМ — вращение, Shift+ПКМ — сдвиг, колесо — приближение, Esc — снять выбор.';help.append(summary,note);body.append(help);
  const status=document.createElement('div');status.className='edit-status';status.setAttribute('role','status');stage.append(status);
  let mode='off',edge=-1,hoverEdge=-1,gesture=null,handles=[];
  const corners=()=>[[-state.width/2,3.5-state.drop,-state.length/2],[state.width/2,3.5-state.drop,-state.length/2],[state.width/2,3.5-state.drop,state.length/2],[-state.width/2,3.5-state.drop,state.length/2]];
@@ -22,17 +22,17 @@ function initialiseDirectEdit() {
   const p=anchor();if(!p)return;const world=E.warp(p,state),q=rawProject(world),scale=camera.distance/camera.focal(H)*62;
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
   ctx.beginPath();ctx.arc(q[0],q[1],3.5,0,Math.PI*2);ctx.fillStyle='#f9fbff';ctx.fill();ctx.strokeStyle='#526783';ctx.lineWidth=1;ctx.stroke();
-  for(const [axis,label,color]of [[0,'X','#d24e49'],[2,'Y','#3b9a64'],[1,'Z','#387fd5']]){if(mode==='edge'&&axis!==(edge%2?0:2))continue;const end=world.slice();end[axis]+=scale;const r=rawProject(end),dx=r[0]-q[0],dy=r[1]-q[1],len=Math.hypot(dx,dy);if(len<14)continue;const u=[dx/len,dy/len],start=[q[0]+u[0]*9,q[1]+u[1]*9],tip=[r[0]-u[0]*10,r[1]-u[1]*10];
+  for(const [axis,label,color]of [[0,'X','#d24e49'],[2,'Y','#3b9a64'],[1,'Z','#387fd5']]){const end=world.slice();end[axis]+=scale;const r=rawProject(end),dx=r[0]-q[0],dy=r[1]-q[1],len=Math.hypot(dx,dy);if(len<14)continue;const u=[dx/len,dy/len],start=[q[0]+u[0]*9,q[1]+u[1]*9],tip=[r[0]-u[0]*10,r[1]-u[1]*10];
    ctx.beginPath();ctx.moveTo(...start);ctx.lineTo(...tip);ctx.strokeStyle='#ffffffd9';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
    ctx.beginPath();ctx.moveTo(r[0],r[1]);ctx.lineTo(tip[0]-u[1]*4,tip[1]+u[0]*4);ctx.lineTo(tip[0]+u[1]*4,tip[1]-u[0]*4);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.font='600 11px Segoe UI';ctx.fillText(label,r[0]+10,r[1]);handles.push({axis,a:q,b:r,unit:scale});
   }ctx.restore();
  };
- bar.querySelector('button').onclick=()=>{api.setState({edit:E.clean()});draw();};
+ bar.querySelector('button').onclick=()=>{api.setState({edit:{...E.clean(),support:{...E.support(state)}}});draw();};
  function startGesture(hit,x,y,e){const p=anchor();gesture={...hit,x,y,base:E.clean(state.edit),baseState:structuredClone(state),p,editIndex:-1};if(mode==='cell'){gesture.editIndex=gesture.base.cells.findIndex(c=>Math.hypot(c.p[0]-p[0],c.p[1]-p[2])<1e-6);if(gesture.editIndex<0){gesture.editIndex=gesture.base.cells.length;gesture.base.cells.push({p:[p[0],p[2]],d:[0,0,0]});}}canvas.setPointerCapture(e.pointerId);e.stopImmediatePropagation();e.preventDefault();return;}
  canvas.addEventListener('pointerdown',e=>{
   if(e.button!==0||view==='photo')return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,hit=handles.find(h=>Math.hypot(x-h.a[0],y-h.a[1])>14&&dist(x,y,h.a,h.b)<10);
   if(hit){startGesture(hit,x,y,e);return;}
-  const index=edgeHit(x,y);if(index>=0){const wasSelected=mode==='edge'&&edge===index;api.selectCell?.(-1);mode='edge';edge=index;menu.open=false;draw();status.textContent='Край выбран · тяните поперёк границы';const normal=handles.find(h=>h.axis===(edge%2?0:2));if(wasSelected&&normal)startGesture(normal,x,y,e);else{e.stopImmediatePropagation();e.preventDefault();}}
+  const index=edgeHit(x,y);if(index>=0){const wasSelected=mode==='edge'&&edge===index;api.selectCell?.(-1);mode='edge';edge=index;menu.open=false;draw();status.textContent='Край выбран · движение по X / Y / Z';const normal=handles.find(h=>h.axis===(edge%2?0:2));if(wasSelected&&normal)startGesture(normal,x,y,e);else{e.stopImmediatePropagation();e.preventDefault();}}
 
  },true);
  canvas.addEventListener('pointermove',e=>{if(!gesture){if(view!=='photo'&&!e.buttons){const rect=canvas.getBoundingClientRect(),hover=edgeHit(e.clientX-rect.left,e.clientY-rect.top);canvas.style.cursor=hover>=0?'pointer':'grab';if(hover!==hoverEdge){hoverEdge=hover;draw();}}return;}const g=gesture,dx=g.b[0]-g.a[0],dy=g.b[1]-g.a[1],delta=((e.clientX-canvas.getBoundingClientRect().left-g.x)*dx+(e.clientY-canvas.getBoundingClientRect().top-g.y)*dy)/(dx*dx+dy*dy)*g.unit,candidate=E.clean(g.base);

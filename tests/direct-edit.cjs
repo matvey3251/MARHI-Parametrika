@@ -58,4 +58,15 @@ for(const edge of [0,1,2,3])for(const method of ['border','axis']){
  const dim=axis===0?'width':'length';assert.notEqual(ss.state[dim],next[dim],'Dragging selected border must update actual size');
  assert.equal(ss.state.edit.strict,false);assert(E.valid(ss.state));
 }
-console.log('Direct edit: cell drag and all 4 border mouse drags passed; real width/length changes, opposite borders fixed, bounds and valid geometry.');
+for(let edge=0;edge<4;edge++)for(const axis of [0,1,2]){
+ const next={width:1.8,length:8,count:220,drop:.5,edit:E.clean()},cam=new Camera();cam.distance=10;cam.pitch=.7;cam.yaw=-.6;
+ const ss={...sandbox,state:next,camera:cam,projection:p=>cam.project(p,1000,700),draw(){}};vm.createContext(ss);vm.runInContext(fs.readFileSync(__dirname+'/../direct-edit.js','utf8'),ss);
+ const mid=[0,3,0];if(edge===0)mid[2]=-4;if(edge===1)mid[0]=.9;if(edge===2)mid[2]=4;if(edge===3)mid[0]=-.9;
+ for(const key of Object.keys(labels))delete labels[key];const q=cam.project(mid,1000,700);listeners.pointerdown(event(...q));listeners.pointerup(event(...q));
+ assert(labels.X&&labels.Y&&labels.Z,'Every selected edge exposes all 3 axis arrows');const end=labels[{0:'X',1:'Z',2:'Y'}[axis]],dx=end[0]-q[0],dy=end[1]-q[1];
+ listeners.pointerdown(event(...end));listeners.pointermove(event(end[0]+dx*.04,end[1]+dy*.04));listeners.pointerup(event(end[0]+dx*.04,end[1]+dy*.04));
+ if(axis===(edge%2?0:2))assert.notEqual(ss.state[axis===0?'width':'length'],next[axis===0?'width':'length']);
+ else {assert(Math.abs(ss.state.edit.edges[edge][axis])>0);assert.equal(ss.state.edit.edges[(edge+2)%4][axis],0);}
+ assert(E.valid(ss.state));
+}
+console.log('Direct edit: cell drag, 4 border drags and 12 real edge-arrow XYZ gestures passed; normal resize and tangential/vertical selected-edge movement.');
