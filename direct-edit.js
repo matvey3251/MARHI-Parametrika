@@ -7,29 +7,35 @@ function initialiseDirectEdit() {
  camera.fit=(pts,w,h,o)=>oldFit(pts.map(p=>E.warp(p,state)),w,h,o);
  const stage=document.querySelector('.workspace .stage'),workspace=stage.parentElement;
  const menu=document.createElement('details');menu.className='model-menu';menu.innerHTML='<summary>Инструменты ▾</summary><div class="model-menu-body"></div>';stage.append(menu);const body=menu.lastElementChild;
- for(const selector of ['.view-tools','.studio-toolbar']){const el=workspace.querySelector(selector);if(el)body.append(el);}
- const bar=document.createElement('div');bar.className='edit-bar';bar.innerHTML='<label>Редактирование <select aria-label="Режим перемещения"><option value="off">Просмотр</option><option value="edge">Края потолка</option><option value="cell">Ячейки</option></select></label><button type="button">Сбросить перемещения</button>';
- const note=document.createElement('p');note.className='edit-note';note.textContent='Выберите край или ячейку ЛКМ, затем тяните цветную ось: X — ширина, Y — длина, Z — высота. Перемещение края наружу или внутрь меняет ширину либо длину и заново строит ячейки. Выделенный край можно тянуть непосредственно мышью. Противоположный край остаётся на месте. Смещение вдоль края или по высоте меняет контур. ПКМ — вращение. Перемещения сохраняются в JSON, STL и OBJ.';body.append(bar,note);
+ for(const [selector,title,open]of [['.view-tools','Вид',true],['.studio-toolbar','Слои и команды',false]]){const el=workspace.querySelector(selector);if(el){const group=document.createElement('details'),summary=document.createElement('summary');group.className='compact-tool-group';group.open=open;summary.textContent=title;group.append(summary,el);body.append(group);}}
+ const bar=document.createElement('div');bar.className='edit-bar';bar.innerHTML='<button type="button">Сбросить перемещения</button>';body.append(bar);
+ const help=document.createElement('details'),summary=document.createElement('summary'),note=document.createElement('p');help.className='compact-tool-help';summary.textContent='Как редактировать';note.textContent='ЛКМ по границе — выбрать край; затем тяните его или стрелку поперёк границы. Остальные линии границы фиксированы. Новые ячейки появляются со стороны расширения. ЛКМ по ячейке — движение X/Y/Z. ПКМ — вращение, Shift+ПКМ — сдвиг, колесо — приближение, Esc — снять выбор.';help.append(summary,note);body.append(help);
  const status=document.createElement('div');status.className='edit-status';status.setAttribute('role','status');stage.append(status);
- let mode='off',edge=-1,gesture=null,handles=[];
+ let mode='off',edge=-1,hoverEdge=-1,gesture=null,handles=[];
  const corners=()=>[[-state.width/2,3.5-state.drop,-state.length/2],[state.width/2,3.5-state.drop,-state.length/2],[state.width/2,3.5-state.drop,state.length/2],[-state.width/2,3.5-state.drop,state.length/2]];
  const anchor=()=>{if(mode==='edge'&&edge>=0){const cs=corners(),a=cs[edge],b=cs[(edge+1)%4];return a.map((v,i)=>(v+b[i])/2);}if(mode==='cell'){const c=polygons[api.getSelectedCell()?.index];if(c)return[c.p[0],surfaceY(...c.p),c.p[1]];}return null;};
  const rawProject=p=>view==='plan'?oldProject(p,W,H,true):camera.screen(oldSpace(p),W,H);
  const dist=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);};
- const prevDraw=draw;draw=function(){prevDraw();handles=[];if(mode==='off'||view==='photo')return;
-  if(mode==='edge'){const cs=corners();cs.forEach((p,i)=>{line(p,cs[(i+1)%4],i===edge?'#dd8b25':'#2e77c5',i===edge?5:3);const m=p.map((v,j)=>(v+cs[(i+1)%4][j])/2),q=projection(m);ctx.beginPath();ctx.arc(q[0],q[1],6,0,Math.PI*2);ctx.fillStyle=i===edge?'#dd8b25':'#2e77c5';ctx.fill();});}
-  const p=anchor();if(!p)return;const world=E.warp(p,state),q=rawProject(world),scale=camera.distance/camera.focal(H)*64;
-  for(const [axis,label,color]of [[0,'X','#c64848'],[2,'Y','#328353'],[1,'Z','#346fe0']]){const end=world.slice();end[axis]+=scale;const r=rawProject(end);if(Math.hypot(r[0]-q[0],r[1]-q[1])<12)continue;ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.lineTo(r[0],r[1]);ctx.strokeStyle=color;ctx.lineWidth=4;ctx.stroke();ctx.beginPath();ctx.arc(r[0],r[1],7,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.font='bold 14px Segoe UI';ctx.fillText(label,r[0]+10,r[1]);handles.push({axis,a:q,b:r,unit:scale});}
+ function edgeHit(x,y){const cs=corners();let best=10,index=-1;cs.forEach((p,i)=>{const a=projection(p),b=projection(cs[(i+1)%4]);if(a[2]<=camera.near||b[2]<=camera.near)return;const distance=dist(x,y,a,b);if(distance<best){best=distance;index=i;}});return index;}
+ const prevDraw=draw;draw=function(){prevDraw();handles=[];if(view==='photo')return;
+  const cs=corners();for(let i=0;i<4;i++){if((mode==='edge'&&i===edge)||i===hoverEdge){line(cs[i],cs[(i+1)%4],i===edge&&mode==='edge'?'#dca72e':'#467fae',i===edge&&mode==='edge'?2.5:1.5);}}
+  const p=anchor();if(!p)return;const world=E.warp(p,state),q=rawProject(world),scale=camera.distance/camera.focal(H)*62;
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.beginPath();ctx.arc(q[0],q[1],3.5,0,Math.PI*2);ctx.fillStyle='#f9fbff';ctx.fill();ctx.strokeStyle='#526783';ctx.lineWidth=1;ctx.stroke();
+  for(const [axis,label,color]of [[0,'X','#d24e49'],[2,'Y','#3b9a64'],[1,'Z','#387fd5']]){if(mode==='edge'&&axis!==(edge%2?0:2))continue;const end=world.slice();end[axis]+=scale;const r=rawProject(end),dx=r[0]-q[0],dy=r[1]-q[1],len=Math.hypot(dx,dy);if(len<14)continue;const u=[dx/len,dy/len],start=[q[0]+u[0]*9,q[1]+u[1]*9],tip=[r[0]-u[0]*10,r[1]-u[1]*10];
+   ctx.beginPath();ctx.moveTo(...start);ctx.lineTo(...tip);ctx.strokeStyle='#ffffffd9';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
+   ctx.beginPath();ctx.moveTo(r[0],r[1]);ctx.lineTo(tip[0]-u[1]*4,tip[1]+u[0]*4);ctx.lineTo(tip[0]+u[1]*4,tip[1]-u[0]*4);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.font='600 11px Segoe UI';ctx.fillText(label,r[0]+10,r[1]);handles.push({axis,a:q,b:r,unit:scale});
+  }ctx.restore();
  };
- bar.querySelector('select').onchange=e=>{mode=e.target.value;status.textContent=mode==='off'?'':mode==='edge'?'Выберите синий край и тяните его или цветную ось':'Выберите ячейку, затем потяните ось';draw();};
  bar.querySelector('button').onclick=()=>{api.setState({edit:E.clean()});draw();};
  function startGesture(hit,x,y,e){const p=anchor();gesture={...hit,x,y,base:E.clean(state.edit),baseState:structuredClone(state),p,editIndex:-1};if(mode==='cell'){gesture.editIndex=gesture.base.cells.findIndex(c=>Math.hypot(c.p[0]-p[0],c.p[1]-p[2])<1e-6);if(gesture.editIndex<0){gesture.editIndex=gesture.base.cells.length;gesture.base.cells.push({p:[p[0],p[2]],d:[0,0,0]});}}canvas.setPointerCapture(e.pointerId);e.stopImmediatePropagation();e.preventDefault();return;}
  canvas.addEventListener('pointerdown',e=>{
-  if(e.button!==0||mode==='off'||view==='photo')return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,hit=handles.find(h=>Math.hypot(x-h.a[0],y-h.a[1])>14&&dist(x,y,h.a,h.b)<10);
+  if(e.button!==0||view==='photo')return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,hit=handles.find(h=>Math.hypot(x-h.a[0],y-h.a[1])>14&&dist(x,y,h.a,h.b)<10);
   if(hit){startGesture(hit,x,y,e);return;}
-  if(mode==='edge'){const cs=corners();let best=18,index=-1;cs.forEach((p,i)=>{const d=dist(x,y,projection(p),projection(cs[(i+1)%4]));if(d<best){best=d;index=i;}});if(index>=0){const wasSelected=edge===index;edge=index;draw();const normal=handles.find(h=>h.axis===(edge%2?0:2));if(wasSelected&&normal)startGesture(normal,x,y,e);else{e.stopImmediatePropagation();e.preventDefault();}} }
+  const index=edgeHit(x,y);if(index>=0){const wasSelected=mode==='edge'&&edge===index;api.selectCell?.(-1);mode='edge';edge=index;menu.open=false;draw();status.textContent='Край выбран · тяните поперёк границы';const normal=handles.find(h=>h.axis===(edge%2?0:2));if(wasSelected&&normal)startGesture(normal,x,y,e);else{e.stopImmediatePropagation();e.preventDefault();}}
+
  },true);
- canvas.addEventListener('pointermove',e=>{if(!gesture)return;const g=gesture,dx=g.b[0]-g.a[0],dy=g.b[1]-g.a[1],delta=((e.clientX-canvas.getBoundingClientRect().left-g.x)*dx+(e.clientY-canvas.getBoundingClientRect().top-g.y)*dy)/(dx*dx+dy*dy)*g.unit,candidate=E.clean(g.base);
+ canvas.addEventListener('pointermove',e=>{if(!gesture){if(view!=='photo'&&!e.buttons){const rect=canvas.getBoundingClientRect(),hover=edgeHit(e.clientX-rect.left,e.clientY-rect.top);canvas.style.cursor=hover>=0?'pointer':'grab';if(hover!==hoverEdge){hoverEdge=hover;draw();}}return;}const g=gesture,dx=g.b[0]-g.a[0],dy=g.b[1]-g.a[1],delta=((e.clientX-canvas.getBoundingClientRect().left-g.x)*dx+(e.clientY-canvas.getBoundingClientRect().top-g.y)*dy)/(dx*dx+dy*dy)*g.unit,candidate=E.clean(g.base);
   const resize=mode==='edge'?E.resizeEdge(g.baseState,edge,g.axis,delta):null;
   if(resize){if(E.valid(resize.state)){state=resize.state;ui();schedule();status.textContent=(resize.limited?'Достигнут предел размера · ':'')+'Габариты '+state.width.toFixed(2)+' × '+state.length.toFixed(2)+' м';}else status.textContent='Размер ограничен: контур теряет корректность';}
   else {
@@ -37,9 +43,9 @@ function initialiseDirectEdit() {
    const next={...state,edit:E.clean(candidate)};if(E.valid(next)){state.edit=next.edit;draw();status.textContent='Смещение '+(delta*1000).toFixed(0)+' мм · '+(mode==='edge'?'край':'ячейка');}else status.textContent='Предел: контур переворачивается или пересекает верхнюю конструкцию';
   }e.stopImmediatePropagation();e.preventDefault();
  },true);
- const finish=e=>{if(!gesture)return;gesture=null;schedule();};canvas.addEventListener('pointerup',finish,true);canvas.addEventListener('pointercancel',finish,true);
- window.addEventListener('ceiling:selection',()=>draw());
- window.addEventListener('keydown',e=>{if(e.key==='Escape'){gesture=null;mode='off';bar.querySelector('select').value='off';status.textContent='';draw();}});
+ const finish=e=>{if(!gesture)return;gesture=null;schedule();};canvas.addEventListener('pointerup',finish,true);canvas.addEventListener('pointercancel',finish,true);canvas.addEventListener('lostpointercapture',finish,true);
+ window.addEventListener('ceiling:selection',()=>{if(api.getSelectedCell()){mode='cell';edge=-1;menu.open=false;}else {mode='off';edge=-1;}draw();});
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'){gesture=null;mode='off';edge=-1;hoverEdge=-1;api.selectCell?.(-1);status.textContent='';draw();}});
  // OBJ vertices are emitted in world coordinates, including suspension lines.
  const obj=document.getElementById('obj'),oldObj=obj.onclick;
  obj.onclick=()=>{const oldDownload=download;download=(blob,name)=>{if(name.endsWith('.obj'))blob.text().then(text=>{const out=text.replace(/^v ([^\n]+)$/gm,(_,values)=>'v '+E.warp(values.trim().split(/\s+/).map(Number),state).map(v=>v.toFixed(5)).join(' '));oldDownload(new Blob([out],{type:'text/plain'}),name);});else oldDownload(blob,name);};try{oldObj();}finally{download=oldDownload;}};

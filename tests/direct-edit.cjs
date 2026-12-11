@@ -18,7 +18,7 @@ for(const file of ['ceiling-original.html','ceiling-recesses-down.html']){
  for(const m of html.matchAll(/(?:src|href)="([^"#]+)"/g)){const path=m[1].split('?')[0];if(!path.includes(':'))assert(fs.existsSync(__dirname+'/../'+path),path);}
 }
 // Exercise the actual pointer handlers without a browser or network access.
-const listeners={},labels={};let scheduled=0;
+const listeners={},labels={},signals={};let scheduled=0;
 function node(){return{className:'',append(){},setAttribute(){},querySelector(k){return this.nodes[k]},nodes:{},get lastElementChild(){return this.body||(this.body=node())}};}
 const stage=node(),workspace=node(),controls={};stage.parentElement=workspace;workspace.querySelector=()=>node();
 const document={createTextNode:t=>t,readyState:'complete',createElement(){const n=node();n.nodes.select={};n.nodes.button={};if(!controls.bar&&Object.keys(controls).length===0){}return n;},querySelector:()=>stage,getElementById:()=>({onclick(){}})};
@@ -26,9 +26,9 @@ const created=[];const create=document.createElement;document.createElement=()=>
 const canvas={addEventListener(k,f){listeners[k]=f;},getBoundingClientRect:()=>({left:0,top:0}),setPointerCapture(){}};
 const testState={width:1.8,length:8,count:220,drop:.5,edit:{...E.clean(),strict:false}};
 const testCamera=new Camera();testCamera.distance=8;testCamera.pitch=.7;
-const sandbox={structuredClone,ui(){},CellLayout:require('../cell-layout.js'),ConstrainedLayout:require('../constrained-layout.js'),location:{pathname:'/ceiling-original.html'},build(){},CeilingEdit:E,CeilingStudio:{getSelectedCell:()=>({index:0}),fit(){},setState(v){Object.assign(testState,v)}},state:testState,camera:testCamera,document,canvas,polygons:[{p:[0,0]}],surfaceY:()=>3,W:1000,H:700,view:'model',draw(){},line(){},projection:p=>testCamera.project(p,1000,700),ctx:new Proxy({fillText(t,x,y){labels[t]=[x-10,y]}},{get:(o,k)=>o[k]||(()=>{})}),schedule(){scheduled++},window:{addEventListener(){}},download(){},Blob};
+const sandbox={structuredClone,ui(){},CellLayout:require('../cell-layout.js'),ConstrainedLayout:require('../constrained-layout.js'),location:{pathname:'/ceiling-original.html'},build(){},CeilingEdit:E,CeilingStudio:{getSelectedCell:()=>({index:0}),fit(){},setState(v){Object.assign(testState,v)}},state:testState,camera:testCamera,document,canvas,polygons:[{p:[0,0]}],surfaceY:()=>3,W:1000,H:700,view:'model',draw(){},line(){},projection:p=>testCamera.project(p,1000,700),ctx:new Proxy({fillText(t,x,y){labels[t]=[x-10,y]}},{get:(o,k)=>o[k]||(()=>{})}),schedule(){scheduled++},window:{addEventListener(name,fn){signals[name]=fn;}},download(){},Blob};
 vm.createContext(sandbox);vm.runInContext(fs.readFileSync(__dirname+'/../direct-edit.js','utf8'),sandbox);
-const bar=created.find(n=>n.className==='edit-bar');bar.nodes.select.onchange({target:{value:'cell'}});
+signals['ceiling:selection']();
 assert(labels.X,'X handle drawn');const [x,y]=labels.X;
 const event=(x,y)=>({button:0,clientX:x,clientY:y,pointerId:1,stopImmediatePropagation(){},preventDefault(){}});
 listeners.pointerdown(event(x,y));listeners.pointermove(event(x+25,y));listeners.pointerup(event(x+25,y));
@@ -49,7 +49,7 @@ for(const edge of [0,1,2,3])for(const method of ['border','axis']){
  const next={width:1.8,length:8,count:220,drop:.5,edit:E.clean()},cam=new Camera();cam.distance=10;cam.pitch=.7;cam.yaw=-.6;
  const begin=created.length,ss={...sandbox,structuredClone,ui(){},state:next,camera:cam,projection:p=>cam.project(p,1000,700),draw(){}};
  vm.createContext(ss);vm.runInContext(fs.readFileSync(__dirname+'/../direct-edit.js','utf8'),ss);
- const editBar=created.slice(begin).find(n=>n.className==='edit-bar');editBar.nodes.select.onchange({target:{value:'edge'}});
+ // No tool selection: the first click on the boundary selects it.
  const mid=[0,3,0];if(edge===0)mid[2]=-4;if(edge===1)mid[0]=.9;if(edge===2)mid[2]=4;if(edge===3)mid[0]=-.9;
  const q=cam.project(mid,1000,700);listeners.pointerdown(event(...q));listeners.pointerup(event(...q));
  const axis=edge%2?0:2,endpoint=labels[axis===0?'X':'Y'];assert(endpoint);
