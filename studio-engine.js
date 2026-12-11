@@ -173,6 +173,14 @@
   window.CeilingStudio={
     defaults:structuredClone(defaults),getState:snapshot,
     setState(patch){flushHistory();state=validate({...state,...patch,rules:{...state.rules,...patch.rules}});ui();schedule();flushHistory();},
+    resetModel(){
+      flushHistory();selectedCell=-1;selectionPoint=null;grid=true;diagnosticsEnabled=false;report=null;dirtyReport=true;
+      state=validate({...structuredClone(defaults),edit:CeilingEdit.clean()});view='model';currentOrientation='perspective';camera.yaw=-.65;camera.pitch=.8;
+      document.querySelectorAll('[data-view]').forEach(button=>button.classList.toggle('active',button.dataset.view==='model'));
+      document.getElementById('viewlabel').textContent='ПЕРСПЕКТИВА / 3D';
+      document.getElementById('hint').textContent='ПКМ — вращение · Shift+ПКМ — сдвиг · колесо — приближение';
+      ui();build();persist();flushHistory();emit('ceiling:selection');emit('ceiling:reset');emit('ceiling:camera');fit();
+    },
     fit,setOrientation:orientation,selectCell:select,focusCell:focus,getSelectedCell:()=>summary(selectedCell),getCells:()=>polygons.map((_,i)=>summary(i)),
     getVisibility:()=>({inserts:state.inserts,frame:state.frame,cables:state.cables,markers:state.markers,grid}),
     setVisibility(key,value){if(key==='grid'){grid=!!value;draw();emit('ceiling:updated');return;}if(['inserts','frame','cables','markers'].includes(key))this.setState({[key]:!!value});},

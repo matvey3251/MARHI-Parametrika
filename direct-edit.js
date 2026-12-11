@@ -6,6 +6,7 @@ function initialiseDirectEdit() {
  camera.project=(p,w,h,plan=false)=>oldProject(plan?E.warp(p,state):p,w,h,plan);
  camera.fit=(pts,w,h,o)=>oldFit(pts.map(p=>E.warp(p,state)),w,h,o);
  const stage=document.querySelector('.workspace .stage'),workspace=stage.parentElement;
+ const resetModel=document.createElement('button');resetModel.type='button';resetModel.className='model-reset';resetModel.textContent='Вернуть исходную модель';resetModel.title='Сбросить параметры, размеры и все перемещения. Сброс можно отменить.';resetModel.onclick=()=>api.resetModel();stage.append(resetModel);
  const menu=document.createElement('details');menu.className='model-menu';menu.innerHTML='<summary>Инструменты ▾</summary><div class="model-menu-body"></div>';stage.append(menu);const body=menu.lastElementChild;
  for(const [selector,title,open]of [['.view-tools','Вид',true],['.studio-toolbar','Слои и команды',false]]){const el=workspace.querySelector(selector);if(el){const group=document.createElement('details'),summary=document.createElement('summary');group.className='compact-tool-group';group.open=open;summary.textContent=title;group.append(summary,el);body.append(group);}}
  const bar=document.createElement('div');bar.className='edit-bar';bar.innerHTML='<button type="button">Сбросить перемещения</button>';body.append(bar);
@@ -56,6 +57,7 @@ function initialiseDirectEdit() {
  },true);
  const finish=e=>{if(!gesture)return;gesture=null;schedule();};canvas.addEventListener('pointerup',finish,true);canvas.addEventListener('pointercancel',finish,true);canvas.addEventListener('lostpointercapture',finish,true);
  window.addEventListener('ceiling:selection',()=>{if(api.getSelectedCell()){mode='cell';edge=-1;menu.open=false;}else {mode='off';edge=-1;}draw();});
+ window.addEventListener('ceiling:reset',()=>{gesture=null;mode='off';edge=-1;hoverEdge=-1;menu.open=false;status.textContent='Исходная модель восстановлена';draw();});
  window.addEventListener('keydown',e=>{if(e.key==='Escape'){gesture=null;mode='off';edge=-1;hoverEdge=-1;api.selectCell?.(-1);status.textContent='';draw();}});
  // OBJ vertices are emitted in world coordinates, including suspension lines.
  const obj=document.getElementById('obj'),oldObj=obj.onclick;
