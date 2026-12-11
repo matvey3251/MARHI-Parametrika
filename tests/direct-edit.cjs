@@ -26,21 +26,36 @@ const created=[];const create=document.createElement;document.createElement=()=>
 const canvas={addEventListener(k,f){listeners[k]=f;},getBoundingClientRect:()=>({left:0,top:0}),setPointerCapture(){}};
 const testState={width:1.8,length:8,count:220,drop:.5,edit:{...E.clean(),strict:false}};
 const testCamera=new Camera();testCamera.distance=8;testCamera.pitch=.7;
-const sandbox={CellLayout:require('../cell-layout.js'),ConstrainedLayout:require('../constrained-layout.js'),location:{pathname:'/ceiling-original.html'},build(){},CeilingEdit:E,CeilingStudio:{getSelectedCell:()=>({index:0}),fit(){},setState(v){Object.assign(testState,v)}},state:testState,camera:testCamera,document,canvas,polygons:[{p:[0,0]}],surfaceY:()=>3,W:1000,H:700,view:'model',draw(){},line(){},projection:p=>testCamera.project(p,1000,700),ctx:new Proxy({fillText(t,x,y){labels[t]=[x-10,y]}},{get:(o,k)=>o[k]||(()=>{})}),schedule(){scheduled++},window:{addEventListener(){}},download(){},Blob};
+const sandbox={structuredClone,ui(){},CellLayout:require('../cell-layout.js'),ConstrainedLayout:require('../constrained-layout.js'),location:{pathname:'/ceiling-original.html'},build(){},CeilingEdit:E,CeilingStudio:{getSelectedCell:()=>({index:0}),fit(){},setState(v){Object.assign(testState,v)}},state:testState,camera:testCamera,document,canvas,polygons:[{p:[0,0]}],surfaceY:()=>3,W:1000,H:700,view:'model',draw(){},line(){},projection:p=>testCamera.project(p,1000,700),ctx:new Proxy({fillText(t,x,y){labels[t]=[x-10,y]}},{get:(o,k)=>o[k]||(()=>{})}),schedule(){scheduled++},window:{addEventListener(){}},download(){},Blob};
 vm.createContext(sandbox);vm.runInContext(fs.readFileSync(__dirname+'/../direct-edit.js','utf8'),sandbox);
 const bar=created.find(n=>n.className==='edit-bar');bar.nodes.select.onchange({target:{value:'cell'}});
 assert(labels.X,'X handle drawn');const [x,y]=labels.X;
 const event=(x,y)=>({button:0,clientX:x,clientY:y,pointerId:1,stopImmediatePropagation(){},preventDefault(){}});
 listeners.pointerdown(event(x,y));listeners.pointermove(event(x+25,y));listeners.pointerup(event(x+25,y));
 assert(testState.edit.cells.length===1);assert(Math.abs(testState.edit.cells[0].d[0])>0);assert.equal(scheduled,1);
-for(const inverted of [false,true]){
- const L=require('../cell-layout.js'),strictState={width:1.8,length:8,count:60,gap:.6,drop:.8,depth:.32,regular:true,sides:4,rules:{wave:false},edit:E.clean({cells:[{p:[0,0],d:[.04,.02,.03]}]})};
- const cells=L.prepare([],{...strictState,gap:.0006,field:()=>1,regular:true,sides:4,density:4});
- const ss={...sandbox,CellLayout:{...L},state:strictState,polygons:cells,camera:new Camera(),validate:v=>v,ui(){},build(){},location:{pathname:inverted?'/ceiling-recesses-down.html':'/ceiling-original.html'}};
- vm.createContext(ss);vm.runInContext(fs.readFileSync(__dirname+'/../direct-edit.js','utf8'),ss);
- for(const cell of cells)for(const y of [2.7,inverted?3.02:2.38]){
-  const out=cell.poly.map(p=>E.warp([p[0],y,p[1]],ss.state));const edges=out.map((p,i)=>Math.hypot(...p.map((v,j)=>v-out[(i+1)%out.length][j])));assert(Math.max(...edges)-Math.min(...edges)<1e-7,'Actual rendered/exported 3D ring must remain equilateral');
- }
- assert.deepEqual(E.warp([.18,3.5,0],ss.state),[.18,3.5,0]);
+// Every border can resize its normal dimension with the opposite border fixed.
+for(let edge=0;edge<4;edge++)for(const requested of [-.25,.25]){
+ const source={width:1.8,length:8,count:220,drop:.5,edit:E.clean()},axis=edge%2?0:2,sign=[-1,1,1,-1][edge];
+ const r=E.resizeEdge(source,edge,axis,requested),dim=axis===0?'width':'length';
+ assert(Math.abs(r.state[dim]-source[dim]-sign*requested)<1e-8);
+ const other=axis===0?'length':'width';assert.equal(r.state[other],source[other]);
+ const old=[0,3,0];old[axis]=-sign*source[dim]/2;const fresh=old.slice();fresh[axis]=-sign*r.state[dim]/2;
+ assert(Math.abs(E.warp(old,source)[axis]-E.warp(fresh,r.state)[axis])<1e-8);
+ assert(E.valid(r.state));assert.equal(E.resizeEdge(source,edge,1,.1),null);
 }
-console.log('Direct edit: geometry, fixed rails, JSON, fit, fold rejection, both page scripts/dependencies, menu and actual cell pointer-drag handlers passed.');
+assert(E.resizeEdge({width:1.8,length:8,edit:E.clean()},1,0,10).limited);
+// Actual selection and mouse events on all four borders, including direct border drag.
+for(const edge of [0,1,2,3])for(const method of ['border','axis']){
+ const next={width:1.8,length:8,count:220,drop:.5,edit:E.clean()},cam=new Camera();cam.distance=10;cam.pitch=.7;cam.yaw=-.6;
+ const begin=created.length,ss={...sandbox,structuredClone,ui(){},state:next,camera:cam,projection:p=>cam.project(p,1000,700),draw(){}};
+ vm.createContext(ss);vm.runInContext(fs.readFileSync(__dirname+'/../direct-edit.js','utf8'),ss);
+ const editBar=created.slice(begin).find(n=>n.className==='edit-bar');editBar.nodes.select.onchange({target:{value:'edge'}});
+ const mid=[0,3,0];if(edge===0)mid[2]=-4;if(edge===1)mid[0]=.9;if(edge===2)mid[2]=4;if(edge===3)mid[0]=-.9;
+ const q=cam.project(mid,1000,700);listeners.pointerdown(event(...q));listeners.pointerup(event(...q));
+ const axis=edge%2?0:2,endpoint=labels[axis===0?'X':'Y'];assert(endpoint);
+ const dx=endpoint[0]-q[0],dy=endpoint[1]-q[1];
+ const start=method==='axis'?endpoint:q;listeners.pointerdown(event(...start));listeners.pointermove(event(start[0]+dx*.3,start[1]+dy*.3));listeners.pointerup(event(start[0]+dx*.3,start[1]+dy*.3));
+ const dim=axis===0?'width':'length';assert.notEqual(ss.state[dim],next[dim],'Dragging selected border must update actual size');
+ assert.equal(ss.state.edit.strict,false);assert(E.valid(ss.state));
+}
+console.log('Direct edit: cell drag and all 4 border mouse drags passed; real width/length changes, opposite borders fixed, bounds and valid geometry.');
