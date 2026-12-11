@@ -173,7 +173,7 @@
   };
   window.CeilingStudio={
     defaults:structuredClone(defaults),getState:snapshot,
-    setState(patch){flushHistory();state=validate({...state,...patch,rules:{...state.rules,...patch.rules}});ui();schedule();flushHistory();},
+    setState(patch){flushHistory();state=validate({...state,...patch,rules:{...state.rules,...patch.rules}});ui();build();persist();flushHistory();draw();},
     resetModel(){
       flushHistory();selectedCell=-1;selectionPoint=null;grid=true;diagnosticsEnabled=false;report=null;dirtyReport=true;
       state=validate({...structuredClone(defaults),edit:CeilingEdit.clean()});view='model';currentOrientation='perspective';camera.yaw=-.65;camera.pitch=.8;

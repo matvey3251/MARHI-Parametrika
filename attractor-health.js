@@ -1,0 +1,8 @@
+function initialiseAttractorHealth(){
+ const api=CeilingStudio;
+ function refresh(){const host=document.getElementById('attractors');if(!host)return;let panel=host.querySelector('.attractor-health');if(!panel){panel=document.createElement('div');panel.className='attractor-health';const text=document.createElement('p'),button=document.createElement('button');text.className='attractor-effect';text.setAttribute('role','status');button.type='button';button.textContent='Восстановить влияние аттрактора';button.onclick=()=>api.setState({regular:false,density:Math.max(7,state.density),depthGain:Math.max(.7,state.depthGain),rules:{density:true,depth:true},edit:{...CeilingEdit.clean(state.edit),sites:[],sitesKey:''}});panel.append(text,button);host.append(panel);}
+  const text=panel.querySelector('.attractor-effect');if(!state.rules.density)text.textContent='Размер ячеек: сгущение у аттрактора выключено.';else if(state.density<=1)text.textContent='Контраст равен 1: выбрана равномерная раскладка.';else {const near=polygons.filter(c=>c.f>.7),far=polygons.filter(c=>c.f<.25),mean=cells=>cells.reduce((sum,c)=>sum+CellLayout.area(c.poly),0)/cells.length;const ratio=near.length>=3&&far.length>=3?mean(far)/mean(near):0;text.textContent='Сгущение включено · контраст '+state.density+(ratio>1.1?' · у линии ячейки в среднем в '+ratio.toLocaleString('ru-RU',{maximumFractionDigits:1})+' раза меньше по площади.':'. Измените контраст или положение линии для более выраженного рисунка.');}
+ }
+ const previousUI=ui;ui=function(){previousUI();refresh();};window.addEventListener('ceiling:updated',refresh);refresh();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialiseAttractorHealth,{once:true});else initialiseAttractorHealth();

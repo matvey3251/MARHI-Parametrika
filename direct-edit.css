@@ -37,6 +37,9 @@ body.focused-workspace{grid-template-rows:56px 48px minmax(0,1fr)}
 .room-option{justify-content:flex-start}.room-option input{accent-color:var(--sage)}
 .room-size input{width:85px;min-width:0;padding:4px 6px;font-size:12px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:4px}
 .room-note{font-size:11px;line-height:1.5;color:var(--muted);margin:7px 0}.room-settings>a{font-size:11px}
+.attractor-health{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.attractor-effect{font-size:12px;line-height:1.55;color:var(--muted);margin:0 0 9px}
+.attractor-health button{font-size:12px;padding:7px 9px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:5px;cursor:pointer}
 .room-view-actions{position:absolute;right:14px;bottom:62px;z-index:5;display:flex;gap:5px;flex-wrap:wrap;max-width:calc(100% - 28px);justify-content:flex-end}
 .room-view-actions button{padding:7px 9px;font-size:11px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:5px;cursor:pointer}
 .room-view-actions button:hover{border-color:var(--sage)}

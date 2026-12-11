@@ -1,6 +1,6 @@
 (function(root){
  let resolver=null;const clean=e=>({strict:false,variedVersion:1,support:Number.isFinite(e?.support?.span)&&e.support.span>=1&&e.support.span<=50?{span:e.support.span}:null,sitesKey:typeof e?.sitesKey==='string'?e.sitesKey.slice(0,1000):'',sites:(Array.isArray(e?.sites)?e.sites:[]).slice(0,800).filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])).map(p=>p.slice(0,2)),edges:Array.from({length:4},(_,i)=>Array.from({length:3},(_,j)=>Math.max(-2,Math.min(2,Number(e?.edges?.[i]?.[j])||0)))),cells:(Array.isArray(e?.cells)?e.cells:[]).slice(0,800).filter(c=>Array.isArray(c.p)&&Number.isFinite(c.p[0])&&Number.isFinite(c.p[1])).map(c=>({p:c.p.slice(0,2),d:Array.from({length:3},(_,j)=>Math.max(-.5,Math.min(.5,Number(c.d?.[j])||0)))}))});
- const sitesKey=s=>JSON.stringify([s.width,s.length,s.count,s.patternSeed,s.density,s.lineOffset,s.lineTilt,s.falloff,s.rules?.density]);
+ const sitesKey=s=>JSON.stringify([2,s.width,s.length,s.count,s.patternSeed,s.density,s.lineOffset,s.lineTilt,s.falloff,s.rules?.density]);
  const hasSites=s=>s.edit?.sitesKey===sitesKey(s)&&s.edit.sites?.length===s.count&&s.edit.sites.every(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<s.width/2&&Math.abs(p[1])<s.length/2)&&new Set(s.edit.sites.map(p=>p.join(','))).size===s.edit.sites.length;
  const support=s=>s.edit?.support||{span:8};
  function sites(s,generated){if(!s.edit)s.edit=clean();if(!s.edit.support)s.edit.support={...support(s)};const e=s.edit,key=sitesKey(s);if(!hasSites(s)){e.sites=generated.map(p=>p.slice());e.sitesKey=key;}return e.sites.map(p=>p.slice());}
@@ -12,6 +12,12 @@
   let size=Math.max(range[0],Math.min(range[1],source[dimension]+sign*delta)),applied=(size-source[dimension])*sign;const next=structuredClone(source);next.edit=clean(source.edit);next.edit.support={...support(source)};
   applied=Math.max(-4-2*Math.min(...next.edit.edges.map(p=>p[axis])),Math.min(4-2*Math.max(...next.edit.edges.map(p=>p[axis])),applied));size=source[dimension]+applied*sign;next[dimension]=size;
   for(const p of next.edit.edges)p[axis]+=applied/2;
+  // Keep the attractor at the same physical station while one border grows.
+  const oldX=(source.edit?.edges||clean().edges).reduce((sum,p)=>sum+p[0],0)/4,oldZ=(source.edit?.edges||clean().edges).reduce((sum,p)=>sum+p[2],0)/4;
+  const newX=next.edit.edges.reduce((sum,p)=>sum+p[0],0)/4,newZ=next.edit.edges.reduce((sum,p)=>sum+p[2],0)/4;
+  const offset=source.lineOffset||0,slope=source.width*(source.lineTilt||0)*(1-Math.abs(offset))/source.length,center=source.width/2*offset+oldX;
+  const proposedOffset=2*(center+slope*(newZ-oldZ)-newX)/next.width;next.lineOffset=Math.max(-.8,Math.min(.8,proposedOffset));
+  const proposedTilt=slope*next.length/Math.max(.001,next.width*(1-Math.abs(next.lineOffset)));next.lineTilt=Math.max(-.8,Math.min(.8,proposedTilt));const attractorClamped=Math.abs(proposedOffset-next.lineOffset)>1e-8||Math.abs(proposedTilt-next.lineTilt)>1e-8;
   const component=normal===0?0:1;
   for(const c of next.edit.cells)c.p[component]-=applied/2;
   const oldSites=hasSites(source)?source.edit.sites:[];
@@ -25,7 +31,8 @@
    if(expanding)while(retained.length<target){let best=null,score=-1;for(let j=0;j<20;j++){const p=[(rand()-.5)*next.width,(rand()-.5)*next.length];p[component]=lo+(hi-lo)*rand();const d=retained.length?Math.min(...retained.map(q=>(q[0]-p[0])**2+(q[1]-p[1])**2)):1,merit=d*(next.rules?.density?1+((next.density||1)**2-1)*influence(next,...p)**2:1);if(merit>score){score=merit;best=p;}}retained.push(best);}
    next.edit.sites=retained;next.count=Math.max(3,retained.length);next.edit.sitesKey=sitesKey(next);
   }else {next.edit.sites=[];next.edit.sitesKey='';}
-  return{state:next,applied,limited:Math.abs(applied-delta)>1e-8};
+  if(attractorClamped){next.edit.sites=[];next.edit.sitesKey='';}
+  return{state:next,applied,attractorClamped,limited:Math.abs(applied-delta)>1e-8};
  }
  function freeWarp(p,s){
   if(p.room)return p.slice();
