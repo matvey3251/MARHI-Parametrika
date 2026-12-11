@@ -20,5 +20,15 @@ body.focused-workspace{grid-template-rows:56px 48px minmax(0,1fr)}
 .model-menu-body .studio-orientations,.model-menu-body .studio-history{gap:3px;flex-wrap:wrap}
 .edit-note{font-size:12px;line-height:1.6;color:var(--muted);max-width:470px}
 .edit-status{position:absolute;top:20px;left:144px;right:110px;pointer-events:none;color:var(--ink);font-size:11px;text-shadow:0 1px var(--paper);z-index:3}
+.exact-move{position:absolute;top:58px;left:14px;z-index:6;width:272px;max-width:calc(100% - 28px);padding:11px;background:var(--surface);border:1px solid var(--line);border-radius:7px;box-shadow:0 5px 18px #17283e15;color:var(--ink);font-size:12px}
+.exact-move[hidden]{display:none}
+.exact-move>strong{display:block;font-size:12px;font-weight:600;margin-bottom:9px}
+.exact-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.exact-fields label{min-width:0;font-size:11px}.exact-fields span{display:block;margin-bottom:4px;font-weight:600}
+.exact-fields [data-axis=X] span{color:#d24e49}.exact-fields [data-axis=Y] span{color:#3b9a64}.exact-fields [data-axis=Z] span{color:#387fd5}
+.exact-fields input{width:100%;min-width:0;height:32px;padding:5px 7px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink);font-size:13px;font-variant-numeric:tabular-nums}
+.exact-move>button{margin-top:9px;padding:6px 10px;min-height:30px;font-size:12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:4px;cursor:pointer}
+.exact-result{font-size:11px;line-height:1.45;margin:7px 0 0;color:var(--muted)}.exact-result:empty{display:none}
+@media(max-width:760px){.exact-move{top:84px}}
 @media(max-width:760px){.focused-workspace .layout{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,.8fr)}.focused-workspace .workspace{padding:0}.model-menu-body{width:270px}.edit-status{top:56px;left:14px;right:14px}.focused-workspace>header{padding:0 14px}.focused-workspace .project-nav{padding:0 10px}.focused-workspace .settings-tabs button{font-size:12px;padding:0 9px}}
 }

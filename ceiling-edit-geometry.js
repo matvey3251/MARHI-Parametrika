@@ -34,10 +34,36 @@
   for(let j=0;j<3;j++){let delta=weights.reduce((sum,w,i)=>sum+w*(e.edges[i]?.[j]||0),0);for(const c of e.cells){const r=Math.max(.12,Math.sqrt(s.width*s.length/s.count)*1.5),d=((p[0]-c.p[0])**2+(p[2]-c.p[1])**2)/(r*r);delta+=(c.d[j]||0)*Math.exp(-d)*Math.max(0,1-(2*p[0]/s.width)**2)*Math.max(0,1-(2*p[2]/s.length)**2);}out[j]+=delta*fade;}return out;
  }
  function warp(p,s){return resolver&&s.edit?.strict!==false?resolver(s).warp(p):freeWarp(p,s);}
+ function parseMM(value){const text=String(value??'').trim().replace(/\u2212/g,'-');if(!text)return 0;if(!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text))return NaN;const n=Number(text.replace(',','.'));return Number.isFinite(n)?n:NaN;}
+ function translate(source,selection,delta){
+  const fail=error=>({ok:false,error});
+  if(!Array.isArray(delta)||delta.length!==3||!delta.every(Number.isFinite))return fail('Введите конечное число для каждой оси.');
+  if(delta.every(v=>v===0))return fail('Укажите ненулевое смещение в миллиметрах.');
+  let next=structuredClone(source);next.edit=clean(source.edit);let before,after;
+  if(selection?.kind==='edge'&&Number.isInteger(selection.edge)&&selection.edge>=0&&selection.edge<4){
+   const edge=selection.edge,normal=edge%2?0:2;
+   const midpoint=s=>{const w=s.width/2,l=s.length/2,cs=[[-w,3.5-s.drop,-l],[w,3.5-s.drop,-l],[w,3.5-s.drop,l],[-w,3.5-s.drop,l]];return cs[edge].map((v,j)=>(v+cs[(edge+1)%4][j])/2);};
+   before=warp(midpoint(source),source);
+   if(delta[normal]){const result=resizeEdge(source,edge,normal,delta[normal]);if(result.limited)return fail('Запрошенное смещение выходит за пределы размера потолка. Уменьшите значение.');next=result.state;}
+   for(const axis of [0,1,2])if(axis!==normal)for(const i of [edge,(edge+1)%4])next.edit.edges[i][axis]+=delta[axis];
+   if(next.edit.edges.some(p=>p.some(v=>Math.abs(v)>2)))return fail('Превышен предел перемещения края: 2000 мм.');
+   after=warp(midpoint(next),next);
+  }else if(selection?.kind==='cell'&&Array.isArray(selection.p)&&selection.p.length===3&&selection.p.every(Number.isFinite)){
+   const p=selection.p,fade=Math.max(0,Math.min(1,(3.5-p[1])/Math.max(.05,source.drop))),coefficient=fade*Math.max(0,1-(2*p[0]/source.width)**2)*Math.max(0,1-(2*p[2]/source.length)**2);
+   if(coefficient<1e-8)return fail('Ячейка слишком близко к фиксированной границе для такого перемещения.');
+   before=warp(p,source);let c=next.edit.cells.find(c=>Math.hypot(c.p[0]-p[0],c.p[1]-p[2])<1e-6);if(!c){if(next.edit.cells.length>=800)return fail('Достигнут лимит локальных перемещений. Сначала сбросьте предыдущие перемещения.');c={p:[p[0],p[2]],d:[0,0,0]};next.edit.cells.push(c);}
+   for(let j=0;j<3;j++)c.d[j]+=delta[j]/coefficient;
+   if(c.d.some(v=>Math.abs(v)>.5))return fail('Смещение ячейки слишком велико для плавной деформации. Уменьшите значение.');
+   after=warp(p,next);
+  }else return fail('Сначала выберите край или ячейку.');
+  if(!valid(next))return fail('Перемещение отменено: контур переворачивается или пересекает верхнюю конструкцию.');
+  if(before.some((v,j)=>Math.abs(after[j]-v-delta[j])>1e-8))return fail('Точное перемещение невозможно при текущих ограничениях.');
+  return{ok:true,state:next,actual:after.map((v,j)=>v-before[j])};
+ }
  function valid(s){if(resolver&&s.edit?.strict!==false)return resolver(s).report.valid;const step=.015;for(let i=0;i<=12;i++)for(let j=0;j<=24;j++){const p=[(i/12-.5)*s.width,3.5-s.drop,(j/24-.5)*s.length],a=warp(p,s),b=warp([p[0]+step,p[1],p[2]],s),c=warp([p[0],p[1],p[2]+step],s);if((b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0])<step*step*.2||a[1]>3.42)return false;}return true;}
  function cables(s){const out=[],w=s.width/2,l=s.length/2,y=3.5-s.drop,span=support(s).span/2;
   for(const [row,z]of [-l+.2,0,l-.2].entries())for(const x of [-w,w]){let lowerZ=z;if(row===1){const a=freeWarp([x,y,-l],s)[2],b=freeWarp([x,y,l],s)[2],t=Math.max(0,Math.min(1,-a/(b-a||1)));lowerZ=-l+2*l*t;}out.push({upper:[Math.sign(x)*.18,3.5,[-span+.2,0,span-.2][row]],lower:[x,y,lowerZ]});}return out;
  }
  function rails(s){const faces=[],l=support(s).span/2;function box(x0,y0,z0,x1,y1,z1){const p=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];for(const ids of [[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]])faces.push({v:ids.map(i=>p[i]),kind:3});}for(const x of [-.18,.18])for(let z=-l-.2;z<l+.2;z+=.2)box(x-.025,3.5,z,x+.025,3.55,Math.min(z+.2,l+.2));for(const z of [-l+.2,0,l-.2])box(-.25,3.5,z-.025,.25,3.55,z+.025);return faces;}
- root.CeilingEdit={clean,warp,freeWarp,valid,rails,resizeEdge,sites,sitesKey,hasSites,cables,support,setResolver(fn){resolver=fn;}};if(typeof module!=='undefined')module.exports=root.CeilingEdit;
+ root.CeilingEdit={clean,warp,freeWarp,valid,rails,resizeEdge,sites,sitesKey,hasSites,cables,support,parseMM,translate,setResolver(fn){resolver=fn;}};if(typeof module!=='undefined')module.exports=root.CeilingEdit;
 })(globalThis);

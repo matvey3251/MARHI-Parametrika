@@ -19,7 +19,7 @@ for(const file of ['ceiling-original.html','ceiling-recesses-down.html']){
 }
 // Exercise the actual pointer handlers without a browser or network access.
 const listeners={},labels={},signals={};let scheduled=0;
-function node(){return{className:'',append(){},setAttribute(){},querySelector(k){return this.nodes[k]},nodes:{},get lastElementChild(){return this.body||(this.body=node())}};}
+function node(){return{className:'',dataset:{},events:{},addEventListener(k,f){this.events[k]=f;},focus(){},select(){},append(){},setAttribute(){},querySelector(k){return this.nodes[k]},nodes:{},get lastElementChild(){return this.body||(this.body=node())}};}
 const stage=node(),workspace=node(),controls={};stage.parentElement=workspace;workspace.querySelector=()=>node();
 const document={createTextNode:t=>t,readyState:'complete',createElement(){const n=node();n.nodes.select={};n.nodes.button={};if(!controls.bar&&Object.keys(controls).length===0){}return n;},querySelector:()=>stage,getElementById:()=>({onclick(){}})};
 const created=[];const create=document.createElement;document.createElement=()=>{const n=create();created.push(n);return n;};
@@ -33,6 +33,13 @@ assert(labels.X,'X handle drawn');const [x,y]=labels.X;
 const event=(x,y)=>({button:0,clientX:x,clientY:y,pointerId:1,stopImmediatePropagation(){},preventDefault(){}});
 listeners.pointerdown(event(x,y));listeners.pointermove(event(x+25,y));listeners.pointerup(event(x+25,y));
 assert(testState.edit.cells.length===1);assert(Math.abs(testState.edit.cells[0].d[0])>0);assert.equal(scheduled,1);
+const exactForm=created.find(n=>n.className==='exact-move'),exactInputs=created.filter(n=>n.type==='text'),exactMessage=created.find(n=>n.className==='exact-result');
+assert.equal(exactForm.hidden,false);assert.equal(exactInputs.length,3);
+const worldBefore=E.warp([0,3,0],testState);exactInputs[0].value='10';exactInputs[1].value='-5,5';exactInputs[2].value='2';exactForm.onsubmit({preventDefault(){}});
+const worldAfter=E.warp([0,3,0],testState);[.01,.002,-.0055].forEach((v,j)=>assert(Math.abs(worldAfter[j]-worldBefore[j]-v)<1e-10,'Form must map displayed X/Y/Z to the correct world axis'));
+assert(exactInputs.every(n=>n.value==='0'));assert(exactMessage.textContent.includes('Применено'));
+const unchanged=JSON.stringify(testState);exactInputs[0].value='999999';exactForm.onsubmit({preventDefault(){}});assert.equal(JSON.stringify(testState),unchanged);assert.equal(exactInputs[0].value,'999999','Rejected values remain editable');
+exactForm.events.keydown({key:'Escape',preventDefault(){},stopPropagation(){}});assert(exactInputs.every(n=>n.value==='0'));assert.equal(exactForm.hidden,false);
 // Every border can resize its normal dimension with the opposite border fixed.
 for(let edge=0;edge<4;edge++)for(const requested of [-.25,.25]){
  const source={width:1.8,length:8,count:220,drop:.5,edit:E.clean()},axis=edge%2?0:2,sign=[-1,1,1,-1][edge];
