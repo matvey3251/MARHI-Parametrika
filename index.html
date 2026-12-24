@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#f9f8f5">
   <title>FORMA — Параметрический потолок · МАРХИ</title>
   <script src="theme.js?v=blue-1"></script>
-  <link rel="stylesheet" href="home.css?v=2">
+  <link rel="stylesheet" href="home.css?v=two-models">
   <script defer src="cell-layout.js"></script>
-  <script defer src="home-preview.js?v=orbit360"></script>
+  <script defer src="home-preview.js?v=two-models"></script>
 </head>
 <body><a href="#content" class="skip">Перейти к содержимому</a>
 <header class="wrap"><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 38 12 38 28 20 38 2 28 2 12Z M20 12 28 16 28 24 20 28 12 24 12 16Z M20 2V12 M38 12 28 16 M38 28 28 24 M20 38V28 M2 28 12 24 M2 12 12 16"/></svg>FORMA<span>.</span></div>
@@ -24,7 +24,6 @@
 </div>
 <figure aria-label="Предпросмотр потолка">
 <div class="frame">
-<button class="photo" aria-label="Развернуть визуализацию потолка" aria-haspopup="dialog"><img src="assets/ceiling-project.png" fetchpriority="high" width="550" height="726" alt="Складчатые ячейки с тёплой подсветкой вдоль коридора"><span class="zoom"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/></svg></span></button>
 <div class="scene" hidden>
   <canvas tabindex="0" aria-label="Модель потолка. Стрелки для вращения, Shift и стрелки влево или вправо для поворота в плоскости экрана, плюс и минус для масштаба, Home для сброса."></canvas>
   <span class="hint">Вращение 360°</span>
@@ -38,8 +37,7 @@
 </div>
 </div>
 <div class="modes" role="group" aria-label="Вид потолка" hidden>
-  <button type="button" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="1"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 3 2 5-6 5 7"/></svg>Интерьер</button>
-  <button type="button" aria-label="3D · Выступы вниз" aria-pressed="false">3D · Выступы</button>
+  <button type="button" aria-label="3D · Выступы вниз" aria-pressed="true">3D · Выступы</button>
   <button type="button" aria-label="3D · Ниши вверх" aria-pressed="false">3D · Ниши</button>
 </div>
 </figure>
@@ -54,6 +52,5 @@
 <span><strong>Ниши вверх</strong><small>Центр ячейки выше обода</small></span><span class="go"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M4 12H20M13 5 20 12 13 19"/></svg></span>
 </a>
 </section></main>
-<dialog aria-label="Визуализация потолка в интерьере"><img alt="Визуализация потолка в коридоре целиком"><button class="close" aria-label="Закрыть"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18 M6 18 18 6"/></svg></button></dialog>
 </body>
 </html>

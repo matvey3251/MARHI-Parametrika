@@ -154,27 +154,19 @@ function renderMesh(mesh, orientation, buffer) {
 
 
 const $ = selector => document.querySelector(selector);
-const photo = $('.photo'), dialog = $('dialog');
-photo.addEventListener('click', () => {
-  dialog.querySelector('img').src = photo.querySelector('img').src;
-  dialog.showModal();
-});
-dialog.addEventListener('click', e => {
-  if (e.target === dialog || e.target.closest('.close')) dialog.close();
-});
-
 const scene = $('.scene'), canvas = $('canvas'), ctx = canvas.getContext('2d');
 if (!ctx || !window.CellLayout) return;
 const modes = [...document.querySelectorAll('.modes button')];
 const links = [...document.querySelectorAll('.model')];
 const [minus, plus] = document.querySelectorAll('.magnify button');
-let meshes, buffer, queued, timer, view = 0;
+const cells = makeCells();
+const meshes = [makeMesh(cells,1), makeMesh(cells,-1)];
+let buffer, queued, timer, view = -1;
 let orientation = HOME, zoom = 1;
 canvas.style.touchAction = 'none';
 
 function draw() {
   queued = 0;
-  if (!view) return;
   const {clientWidth:width,clientHeight:height} = canvas;
   if (!width || !height) return;
   const ratio = Math.min(2, Math.sqrt(1700000/(width*height)));
@@ -186,11 +178,11 @@ function draw() {
     buffer = {w,h,image,pixels:image.data,depth:new Float32Array(w*h)};
   }
   buffer.zoom = zoom;
-  renderMesh(meshes[view-1], orientation, buffer);
+  renderMesh(meshes[view], orientation, buffer);
   ctx.putImageData(buffer.image,0,0);
 }
 function repaint() {
-  if (!queued && view) queued = requestAnimationFrame(draw);
+  if (!queued) queued = requestAnimationFrame(draw);
 }
 function scale(value) {
   zoom = Math.min(2.5, Math.max(.75, value));
@@ -206,31 +198,23 @@ function reset() {
 function show(index) {
   clearTimeout(timer);
   if (index === view) return;
-  if (index && !meshes) {
-    const cells = makeCells();
-    meshes = [makeMesh(cells,1), makeMesh(cells,-1)];
-  }
   view = index;
-  photo.hidden = !!view;
-  scene.hidden = !view;
   modes.forEach((button,i) => button.setAttribute('aria-pressed',String(i===view)));
-  links.forEach((a,i) => a.classList.toggle('showing',i+1===view));
-  if (view) {
-    canvas.setAttribute('aria-label', links[view-1].querySelector('strong').textContent +
+  links.forEach((a,i) => a.classList.toggle('showing',i===view));
+  canvas.setAttribute('aria-label', links[view].querySelector('strong').textContent +
       '. Стрелки для вращения, Shift и стрелки влево или вправо для поворота в плоскости экрана, плюс и минус для масштаба, Home для сброса.');
-    repaint();
-  }
+  repaint();
 }
 modes.forEach((button,i) => button.addEventListener('click', () => show(i)));
 links.forEach((link,i) => {
   link.addEventListener('pointerenter', e => {
     if (e.pointerType === 'mouse') {
       clearTimeout(timer);
-      timer = setTimeout(() => show(i+1), 140);
+      timer = setTimeout(() => show(i), 140);
     }
   });
   link.addEventListener('pointerleave', () => clearTimeout(timer));
-  link.addEventListener('focus', () => { if (link.matches(':focus-visible')) show(i+1); });
+  link.addEventListener('focus', () => { if (link.matches(':focus-visible')) show(i); });
 });
 function turn(x,y,z) {
   orientation = rotate(orientation,x,y,z);
@@ -284,6 +268,8 @@ $('.reset').addEventListener('click', reset);
 minus.addEventListener('click', () => scale(zoom-.25));
 plus.addEventListener('click', () => scale(zoom+.25));
 new ResizeObserver(repaint).observe(canvas);
+scene.hidden = false;
 $('.modes').hidden = false;
+show(0);
 
 })();
