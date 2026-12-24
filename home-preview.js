@@ -98,26 +98,42 @@ function triangle(p,q,r,colors,buffer) {
   }
 }
 
-// Isometric at reset. Yaw and elevation are independent of zoom.
-const INITIAL_PITCH = Math.atan(1 / Math.SQRT2);
-const INITIAL_YAW = Math.PI / 4;
-const PLAN_DIAGONAL = Math.hypot(1.8, 8);
-const ORBIT_HEIGHT = Math.hypot(PLAN_DIAGONAL, .64);
-const clampPitch = value => Math.max(-Math.PI/2, Math.min(Math.PI/2, value));
-function renderMesh(mesh, yaw, pitch, buffer) {
+// The reset pose is isometric. Compose rotations about screen-space axes,
+// including the line of sight, without ever converting back to yaw/pitch.
+const ORBIT_DIAMETER = Math.hypot(1.8, 8, .64);
+const HOME = [1,0,0,0];
+function rotate(q, rx, ry, rz) {
+  const angle = Math.hypot(rx,ry,rz);
+  if (!angle) return q;
+  const k = Math.sin(angle/2)/angle;
+  const a = Math.cos(angle/2), b = rx*k, c = ry*k, d = rz*k;
+  const [w,x,y,z] = q;
+  const product = [
+    a*w-b*x-c*y-d*z,
+    a*x+b*w+c*z-d*y,
+    a*y-b*z+c*w+d*x,
+    a*z+b*y-c*x+d*w
+  ];
+  const norm = Math.hypot(...product);
+  return product.map(v => v/norm);
+}
+
+function project(vertices, [a,b,c,d]) {
+  const xx=1-2*(c*c+d*d), xy=2*(b*c-a*d), xz=2*(b*d+a*c);
+  const yx=2*(b*c+a*d), yy=1-2*(b*b+d*d), yz=2*(c*d-a*b);
+  const zx=2*(b*d-a*c), zy=2*(c*d+a*b), zz=1-2*(b*b+c*c);
+  return vertices.map(([x,y,z]) => {
+    // Orthogonal basis of the initial camera, depth positive toward the viewer.
+    const u=(x-z)/Math.SQRT2, v=(x+z+2*y)/Math.sqrt(6), t=(y-x-z)/Math.sqrt(3);
+    return [xx*u+xy*v+xz*t, yx*u+yy*v+yz*t, zx*u+zy*v+zz*t];
+  });
+}
+function renderMesh(mesh, orientation, buffer) {
   const {w,h,depth,pixels} = buffer;
   pixels.fill(0);
   depth.fill(-Infinity);
-  const c = Math.cos(yaw), s = Math.sin(yaw);
-  const cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const projected = mesh.vertices.map(([x,y,z]) => {
-    const d = x*s + z*c;
-    return [x*c-z*s, d*sp+y*cp, y*sp-d*cp];
-  });
-  // Fit the entire orbit once per viewport and manual zoom level.
-  // Never refit to the current projected width or height while rotating.
-  const scale = buffer.zoom * Math.min(.92*w/PLAN_DIAGONAL,
-    .92*h/ORBIT_HEIGHT);
+  const projected = project(mesh.vertices, orientation);
+  const scale = buffer.zoom * .92 * Math.min(w,h) / ORBIT_DIAMETER;
   for (const p of projected) {
     p[0] = w/2 + scale*p[0];
     p[1] = h/2 + scale*p[1];
@@ -152,9 +168,9 @@ if (!ctx || !window.CellLayout) return;
 const modes = [...document.querySelectorAll('.modes button')];
 const links = [...document.querySelectorAll('.model')];
 const [minus, plus] = document.querySelectorAll('.magnify button');
-let meshes, buffer, queued, timer, drag, view = 0;
-let yaw = INITIAL_YAW, pitch = INITIAL_PITCH, zoom = 1;
-canvas.style.touchAction = 'pinch-zoom';
+let meshes, buffer, queued, timer, view = 0;
+let orientation = HOME, zoom = 1;
+canvas.style.touchAction = 'none';
 
 function draw() {
   queued = 0;
@@ -170,7 +186,7 @@ function draw() {
     buffer = {w,h,image,pixels:image.data,depth:new Float32Array(w*h)};
   }
   buffer.zoom = zoom;
-  renderMesh(meshes[view-1], yaw, pitch, buffer);
+  renderMesh(meshes[view-1], orientation, buffer);
   ctx.putImageData(buffer.image,0,0);
 }
 function repaint() {
@@ -184,8 +200,7 @@ function scale(value) {
   repaint();
 }
 function reset() {
-  yaw = INITIAL_YAW;
-  pitch = INITIAL_PITCH;
+  orientation = HOME;
   scale(1);
 }
 function show(index) {
@@ -202,7 +217,7 @@ function show(index) {
   links.forEach((a,i) => a.classList.toggle('showing',i+1===view));
   if (view) {
     canvas.setAttribute('aria-label', links[view-1].querySelector('strong').textContent +
-      '. Поворот и наклон стрелками, плюс и минус для масштаба, Home для сброса.');
+      '. Стрелки для вращения, Shift и стрелки влево или вправо для поворота в плоскости экрана, плюс и минус для масштаба, Home для сброса.');
     repaint();
   }
 }
@@ -217,25 +232,46 @@ links.forEach((link,i) => {
   link.addEventListener('pointerleave', () => clearTimeout(timer));
   link.addEventListener('focus', () => { if (link.matches(':focus-visible')) show(i+1); });
 });
+function turn(x,y,z) {
+  orientation = rotate(orientation,x,y,z);
+  repaint();
+}
+const pointers = new Map();
 canvas.addEventListener('pointerdown', e => {
-  if (!e.isPrimary || e.button!==0) return;
+  if (e.button!==0 || pointers.size>=2) return;
   canvas.setPointerCapture(e.pointerId);
-  drag = {id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
 });
 canvas.addEventListener('pointermove', e => {
-  if (!drag || e.pointerId!==drag.id) return;
-  yaw = drag.yaw + (e.clientX-drag.x)*Math.PI*1.35/canvas.clientWidth;
-  pitch = clampPitch(drag.pitch + (drag.y-e.clientY)*Math.PI/canvas.clientHeight);
-  repaint();
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  const x = e.clientX, y = e.clientY;
+  const gain = 2*Math.PI / Math.max(220,Math.min(canvas.clientWidth,canvas.clientHeight));
+  if (pointers.size === 2) {
+    // A two-finger twist rolls the model without affecting the zoom.
+    const other = [...pointers.values()].find(point => point!==p);
+    const ax=p.x-other.x, ay=p.y-other.y, bx=x-other.x, by=y-other.y;
+    if (Math.hypot(ax,ay)>5 && Math.hypot(bx,by)>5) {
+      turn(0,0,Math.atan2(ax*by-ay*bx,ax*bx+ay*by));
+    }
+  } else if (e.shiftKey) {
+    turn(0,0,(x-p.x)*gain);
+  } else {
+    turn((p.y-y)*gain,(x-p.x)*gain,0);
+  }
+  p.x=x;
+  p.y=y;
 });
-canvas.addEventListener('lostpointercapture', () => { drag = null; });
+for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+  canvas.addEventListener(name, e => pointers.delete(e.pointerId));
+}
 canvas.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   switch(e.key) {
-    case 'ArrowLeft': yaw -= .12; break;
-    case 'ArrowRight': yaw += .12; break;
-    case 'ArrowUp': pitch = clampPitch(pitch + .1); break;
-    case 'ArrowDown': pitch = clampPitch(pitch - .1); break;
+    case 'ArrowLeft': e.shiftKey ? turn(0,0,-.12) : turn(0,-.12,0); break;
+    case 'ArrowRight': e.shiftKey ? turn(0,0,.12) : turn(0,.12,0); break;
+    case 'ArrowUp': turn(.12,0,0); break;
+    case 'ArrowDown': turn(-.12,0,0); break;
     case 'Home': reset(); break;
     case '+': case '=': scale(zoom+.25); break;
     case '-': scale(zoom-.25); break;
