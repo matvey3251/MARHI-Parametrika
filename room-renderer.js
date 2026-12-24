@@ -266,7 +266,7 @@ void main(){
   gl.uniform3f(uniform('model'),s.width/2,s.length/2,.22+.56*Math.sin(s.lightElevation*Math.PI/180));
   const d=root.Suspension&&root.FormaMetal&&s.cables?Suspension.snapshot(s):null;
   const all=triangles(faces);
-  if(!this.hideRoute&&s.kit?.route&&(!this.studio||this.parallel)&&!faces.some(f=>f.routePart))all.push(...triangles(Corridor.mesh(r,s.kit.route)));
+  if(s.kit?.route&&(!this.studio||this.parallel)&&!faces.some(f=>f.routePart))all.push(...triangles(Corridor.visible(r,s.kit.route,this.hideRoute)));
   if(!this.studio)all.push(...RoomModel.mesh(s.room,eye(camera),CeilingEdit.support(s).span,d||s.kit?.route?null:s.cables));
   let hardware;
   if(d){

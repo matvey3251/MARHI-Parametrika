@@ -33,7 +33,11 @@
   $('hardware').href=Suspension.href(0,d,'hardware');
   $('safety').textContent=(Suspension.check(d)?Suspension.check(d)+' ':model.base.valid?'':model.sol?'Для равновесия нужна дополнительная боковая связь. ':'Равновесие не найдено. ')+(bill.missing?'Есть позиции без цены. ':'')+'Предварительная смета. Анкеровка и верхняя опора не оценены. Товары не проверены для подвешивания над людьми.';
   $('basis').innerHTML='<b>'+getName()+'</b> · '+(k.material==='pla'?'PLA '+f(k.wall,2)+' мм, '+f(k.density)+' кг/м³':'Бумага '+f(k.gsm)+' г/м²')+' · '+k.color.toUpperCase()+' · '+f(d.take.a[0],2)+' м² обшивки · '+f(model.perimeter,2)+' м рамы · '+f(model.cable,2)+' м троса по оси · '+f(model.base.mass,2)+' кг<br>'+(variant<0?model.nodes.map(n=>'T'+(n.id+1)+' · '+K.options[n.type].short).join(' / '):K.options[variant].plus+' '+K.options[variant].minus);
-  if(d.route){
+  if(d.route?.traverse){
+   const count=model.nodes.length;
+   $('basis').innerHTML+='<br>Верхний узел к С‑профилю · закладная гайка и обушок с хвостовиком, по '+count+' шт. В сумму не входят. Скобы и заделки тросов учтены отдельно.';
+   $('safety').textContent+=' Сечение траверс и допустимость дополнительной нагрузки не подтверждены. Не заказывайте верхние узлы без проверки профиля.';
+  }else if(d.route){
    $('basis').innerHTML+='<br>Независимые верхние пластины с обушком · '+model.nodes.length+' шт. Крепление к основанию подбирается после обследования. В сумму не входит.';
    $('safety').textContent+=' Существующие лотки и траверсы не используются как опоры.';
   }
@@ -52,7 +56,7 @@
  $('print').onclick=()=>window.print();
  $('csv').onclick=()=>{
   const header=['Позиция','Количество','Ед.','В упаковке','Упаковок','Цена упаковки ₽','Итого ₽','Карточка для сравнения'];
-  const rows=[['FORMA','Москва','25.12.2026',getName(),k.material,k.color,'Запас '+reserve()+'%'],header,...(d.route?[['Верхняя пластина с обушком · эскиз, без цены',model.nodes.length,'шт.']]:[]),...bill.rows.map(p=>[p.name,p.qty,p.unit,p.pack,p.packs,p.priced?p.price:'',p.total??'',p.url]),['Итого по оценённым позициям','','','','','',bill.total],[$('safety').textContent],[$('notes').lastElementChild.textContent]];
+  const rows=[['FORMA','Москва','25.12.2026',getName(),k.material,k.color,'Запас '+reserve()+'%'],header,...(d.route?.traverse?[['Закладная гайка · эскиз, без цены',model.nodes.length,'шт.'],['Обушок с хвостовиком · эскиз, без цены',model.nodes.length,'шт.']]:d.route?[['Верхняя пластина с обушком · эскиз, без цены',model.nodes.length,'шт.']]:[]),...bill.rows.map(p=>[p.name,p.qty,p.unit,p.pack,p.packs,p.priced?p.price:'',p.total??'',p.url]),['Итого по оценённым позициям','','','','','',bill.total],[$('safety').textContent],[$('notes').lastElementChild.textContent]];
   const csv=rows.map(row=>row.map(v=>'"'+(typeof v==='number'?v.toFixed(3).replace(/\.?0+$/,'').replace('.',','):v.replaceAll('"','""'))+'"').join(';')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='FORMA-'+k.material+'-'+(variant+1)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
  };

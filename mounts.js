@@ -9,7 +9,7 @@
   host.before(wrap);
   const overlay=document.createElement('div');overlay.className='mount-overlay';stage.append(overlay);
   const inspector=document.createElement('div');inspector.className='sl-inspector';
-  inspector.innerHTML='<b></b><button type="button">У рамы</button><button type="button">У перекрытия</button><a>Схема 3D</a><button type="button">Вся модель</button>';
+  inspector.innerHTML='<b></b><button type="button">У рамы</button><button type="button">Верхний узел</button><a>Схема 3D</a><button type="button">Вся модель</button>';
   stage.append(inspector);inspector.hidden=true;
   const notice=document.createElement('button');notice.type='button';notice.className='sl-notice';
   notice.title='Проверить схему в разделе «Подвесы»';notice.onclick=()=>tab.click();stage.append(notice);
@@ -21,7 +21,7 @@
   function inspect(where){
    show();if(!saved)enter();
    const n=nodes[editor.index];if(!n||!saved)return;
-   if(where==='upper'&&n.blocked){toast('Узел в зоне трассы. Сместите подвес.');return;}
+   if(where==='upper'&&n.blocked){toast(n.steel?'Нет привязки к траверсе. Проверьте обмеры.':'Узел в зоне трассы. Сместите подвес.');return;}
    zoom=where;editor.refresh();
    const a=n[where],v=n[where==='lower'?'upper':'lower'],len=where==='lower'&&n.type===1?.27:.16;
    camera.target=a.map((x,j)=>x+(v[j]-x)*len*.31/Math.max(.001,n.length));
@@ -75,7 +75,7 @@
    overhead.href=S.href(n.id,data,'terminal');
    inspectLink.href=S.href(n.id,data,'hardware');
    if(!drag&&rig.issue)message(rig.issue,true);
-   else if(!drag)message('Тяните за центр или за стрелку. '+(state.kit.auto?'После сдвига включится ручной режим.':'Ручное размещение.'));
+   else if(!drag)message((data.route?.traverse?'X вдоль траверсы, Y между траверсами. ':'Тяните за центр или за стрелку. ')+(state.kit.auto?'После сдвига включится ручной режим.':'Ручное размещение.'));
   }
   // Recover the world displacement by inverting the actual projection at the
   // handle, including the orthographic workspace and the perspective room.
@@ -146,7 +146,8 @@
     const sign=({ArrowLeft:-1,ArrowRight:1,ArrowUp:1,ArrowDown:-1})[e.key];if(!sign)return;
     e.preventDefault();const node=id();activate(node);const [u,v]=S.layout(state)[node],h=data.rises?.[node]||0;
     const dir=axis??(e.key==='ArrowLeft'||e.key==='ArrowRight'?2:0);
-    editor.move(u+(dir===0?sign*.01:0),v+(dir===2?sign*.01:0),dir===1?Math.max(0,h+sign*.05):h);
+    const delta=data.route?.traverse?data.route.pitch/Math.max(.01,state.length):.01;
+    editor.move(u+(dir===0?sign*.01:0),v+(dir===2?sign*delta:0),dir===1?Math.max(0,h+sign*.05):h);
    };
    el.onclick=e=>{if(!e.detail)activate(id());};
   }
@@ -156,8 +157,8 @@
    };
    const tag=el('button','sl-tag','Выбрать подвес T'+(id+1));tag.textContent='T'+(id+1);tag.type='button';
    const pin=el('button','sl-pin','Передвинуть T'+(id+1)+' · выбрать и переместить');pin.type='button';
-   const top=el('a','sl-end sl-slab','T'+(id+1)+' · у перекрытия');
-   const terminal=el('a','sl-end','T'+(id+1)+' · верхняя пластина');
+   const top=el('a','sl-end sl-slab','T'+(id+1)+' · верхняя опора');
+   const terminal=el('a','sl-end','T'+(id+1)+' · верхний узел');
    const link=el('a','sl-end','T'+(id+1)+' · крепление рамы');
    const leader=el('i','sl-lead','');
    tag.onclick=()=>activate(id);
@@ -173,6 +174,7 @@
    const sig=S.encode(d)+JSON.stringify(d.take);
    if(sig!==signature){
     signature=sig;data=d;nodes=S.nodes(d);
+    upper.textContent=d.route?.traverse?'У траверсы':'У перекрытия';
     while(groups.length>nodes.length)groups.pop().all.forEach(a=>a.remove());
     while(groups.length<nodes.length)groups.push(group(groups.length));
     for(const g of groups){

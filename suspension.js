@@ -9,9 +9,16 @@
   return Array.isArray(a)&&a.length>0&&a.length<=MAX&&a.every(v=>Array.isArray(v)&&v.length===3&&
     v.slice(0,2).every(t=>Number.isFinite(t)&&t>=0&&t<=1)&&[0,1,2].includes(v[2]));
  }
+ const frame=s=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>E.warp([x*s.width/2,3.5-s.drop,z*s.length/2],s));
  function layout(s){
   if(s.kit?.auto&&root.FormaAuto)return root.FormaAuto.project(s).points.map(p=>p.slice());
-  if(validPoints(s.kit?.points))return s.kit.points.map(a=>a.slice());
+  if(validPoints(s.kit?.points)){
+   const points=s.kit.points.map(a=>a.slice());
+   if(!s.kit.route?.traverse)return points;
+   const d={r:R.clean(s.room),corners:frame(s),route:s.kit.route};
+   const a=root.Corridor.seats(d.r,d.route);
+   return points.map(p=>root.Corridor.snap(d,p,0,a));
+  }
   return E.cables({...s,kit:null}).map(({lower:[x,,z]})=>[+(x>0),Math.max(0,Math.min(1,z/s.length+.5)),s.kit?.type||0]);
  }
  const inside=([u,v])=>u>0&&u<1&&v>0&&v<1;
@@ -43,7 +50,7 @@
  function snapshot(s,recess=false){
   if(s.kit?.auto&&root.FormaAuto)return {...root.FormaAuto.project(s),recess};
   const r=R.clean(s.room),span=E.support(s).span;
-  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>E.warp([x*s.width/2,3.5-s.drop,z*s.length/2],s));
+  const corners=frame(s);
   if(!validPoints(s.kit?.points)&&!s.kit?.vertical)return {r,span,recess,corners,ends:E.cables(s).map(c=>E.warp(c.lower,s))};
   const route=s.kit?.route,points=layout(s),vertical=!!route||!!s.kit.vertical;
   let lift=0;
@@ -66,13 +73,16 @@
    const row=points?id:id>>1;
    const x=data.vertical?lower[0]:(u-.5)*.36;
    const z=data.vertical?lower[2]:points?Math.max(-span/2,Math.min(span/2,lower[2])):[-span/2+.2,0,span/2-.2][row];
-   const direct=!!data.route,blocked=direct?root.Corridor.blocked(r,data.route,lower):'';
-   const upper=[x,direct?r.height-.008:3.5,z],top=[x,r.height,z];
+   const direct=!!data.route,steel=!!data.route?.traverse;
+   const station=steel?root.Corridor.station(r,data.route,lower)?.id:null;
+   const blocked=steel?(station?'':'вне траверсы'):direct?root.Corridor.blocked(r,data.route,lower):'';
+   const upper=[x,steel?r.height-data.route.down+.066:direct?r.height-.008:3.5,z];
+   const top=[x,steel?upper[1]+.033:r.height,z];
    const offset=Math.hypot(lower[0]-x,lower[2]-z),rise=upper[1]-lower[1];
    const length=Math.hypot(rise,offset),angle=Math.atan2(offset,rise)*180/Math.PI;
    const inner=!!points&&inside([u,v]),cross=inner||!!points&&(v===0||v===1);
    const axis=cross?beam(data.corners,v).map(p=>p.map((a,j)=>a+(j===1&&inner?data.lift:0))):[data.corners[u],data.corners[3-u]];
-   return {id,row,type,top,upper,lower,direct,blocked,offset,rise,length,angle,inner,axis,cross,outside:Math.abs(z)+.055>r.length/2||Math.abs(x)+(direct?.06:.055)>r.width/2};
+   return {id,row,type,top,upper,lower,direct,steel,station,blocked,offset,rise,length,angle,inner,axis,cross,outside:Math.abs(z)+.055>r.length/2||Math.abs(x)+(direct?.06:.055)>r.width/2};
   });
  }
  function standard(d){
@@ -117,6 +127,7 @@
   if(d.route){const issue=root.Corridor.check(d);if(issue)return issue;}
   const list=nodes(d);
   for(const n of list){
+   if(n.steel&&n.blocked)return 'T'+(n.id+1)+' вне свободной части траверсы. Проверьте обмеры или измените схему.';
    if(n.blocked)return 'T'+(n.id+1)+' попадает в зону '+n.blocked+'. Сместите подвес или включите авторасстановку.';
    if(n.outside)return 'T'+(n.id+1)+' выходит за границы помещения.';
    if(n.rise<=0||n.length<minimum(n.type))return 'T'+(n.id+1)+' · недостаточно места для двух наконечников. Увеличьте понижение рамы.';
@@ -138,7 +149,7 @@
  }
  // Only model dimensions and end coordinates travel with the link. No storage dependency.
  function encode(d){
-  if(d.route)return [4,+d.recess,d.r.width,d.r.length,d.r.height,d.span,...d.corners.flat(),1,d.lift,...root.Corridor.pack(d.route),d.roof,...d.points.flatMap((p,i)=>[...p,d.rises?.[i]||0])].map(n=>Number(n.toFixed(9))).join(',');
+  if(d.route)return [5,+d.recess,d.r.width,d.r.length,d.r.height,d.span,...d.corners.flat(),1,d.lift,...root.Corridor.pack(d.route),+d.route.traverse,d.route.pitch,d.route.phase,d.roof,...d.points.flatMap((p,i)=>[...p,d.rises?.[i]||0])].map(n=>Number(n.toFixed(9))).join(',');
   if(d.points&&d.rises?.some(Boolean))return [3,+d.recess,d.r.width,d.r.length,d.r.height,d.span,...d.corners.flat(),+d.vertical,d.lift,...d.points.flatMap((p,i)=>[...p,d.rises[i]||0])].map(n=>Number(n.toFixed(9))).join(',');
   if(d.points)return [2,+d.recess,d.r.width,d.r.length,d.r.height,d.span,...d.corners.flat(),+d.vertical,d.lift,...d.points.flat()].map(n=>Number(n.toFixed(9))).join(',');
   return [1,+d.recess,d.r.width,d.r.length,d.r.height,d.span,...d.corners.flat(),...d.ends.flat()].map(n=>Number(n.toFixed(9))).join(',');
@@ -148,12 +159,19 @@
   const parts=hash.split(',');
   if((parts[0]==="1"&&parts.length!==36)||parts.some(v=>!v||!Number.isFinite(+v)||Math.abs(+v)>50))return null;
   const [version,variant,width,length,height,span,...a]=parts.map(Number);
-  if(![1,2,3,4].includes(version)||![0,1].includes(variant)||width<3.6||width>8||length<10||length>24||height<3.8||height>6||span<1||span>50)return null;
+  if(![1,2,3,4,5].includes(version)||![0,1].includes(variant)||width<3.6||width>8||length<10||length>24||height<3.8||height>6||span<1||span>50)return null;
   if(version>=2){
    let route,roof;
-   if(version===4){
+   if(version>=4){
     if(!root.Corridor||a[12]!==1||a.length<25)return null;
-    route=root.Corridor.unpack(a.splice(14,6));roof=a.splice(14,1)[0];
+    route=root.Corridor.unpack(a.splice(14,6));
+    if(version===5){
+     const [steel,pitch,phase]=a.splice(14,3);
+     if(!route||![0,1].includes(steel))return null;
+     route=root.Corridor.clean({...route,traverse:!!steel,pitch,phase});
+     if(route.pitch!==pitch||route.phase!==phase)return null;
+    }
+    roof=a.splice(14,1)[0];
     if(!route||!Number.isFinite(roof)||roof<0||roof>8)return null;
    }
    const corners=Array.from({length:4},(_,i)=>a.slice(i*3,i*3+3)),vertical=a[12],lift=a[13];

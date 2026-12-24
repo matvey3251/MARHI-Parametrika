@@ -46,7 +46,7 @@
    if(raw.length>4800)return null;
    const obj=JSON.parse(decodeURIComponent(raw));
    for(const v of [obj.a,obj.b,obj.l])if(!Array.isArray(v)||v.length!==4||v[0]<0||v.some(x=>!Number.isFinite(x)||Math.abs(x)>2000))return null;
-   d.take={k:clean(obj.k),a:obj.a,b:obj.b,l:obj.l,mm:clamp(obj.mm,.1,12,1.5)};
+   d.take={...(obj.unsolved===true?{unsolved:true}:{}),k:clean(obj.k),a:obj.a,b:obj.b,l:obj.l,mm:clamp(obj.mm,.1,12,1.5)};
   }catch{return null;}
   return d;
  }
@@ -75,8 +75,23 @@
    cable+=n.length;add('wire',n.lower,n.length*k.wire/2000);
    add('fittings',n.lower,k.fittings[n.type]/1000);
   }
-  const base=L.solve(nodes,loads,preview),issue=S.check(d);if(issue){base.valid=false;base.assisted=null;base.reason=issue;}const sol=base.valid?base:base.assisted;
+  const base=L.solve(nodes,loads,preview),issue=S.check(d)||d.failure||(t.unsolved?'Схема подвесов не прошла проверку в редакторе.':'');if(issue){base.valid=false;base.assisted=null;base.reason=issue;}const sol=base.valid?base:base.assisted;
   return {k,nodes,totals,perimeter,cable,lineMass,base,sol,loads,areas:t,required:sol?Math.max(...sol.rows.map(x=>x.t)):null};
+ }
+ // Incremental vertical actions in one equilibrium solution. The lower
+ // half of each wire is already included by run(). No support capacity inferred.
+ function traverseLoads(model){
+  if(!model.base.valid||!model.sol||!model.nodes[0]?.steel)return [];
+  const rows=new Map();
+  for(const n of model.nodes){
+   const id=n.station;
+   if(!id)return [];
+   if(!rows.has(id))rows.set(id,{id,z:n.upper[2],pins:[],force:0});
+   const row=rows.get(id);
+   row.pins.push(n.id);
+   row.force+=model.sol.rows[n.id].v+L.G*n.length*model.k.wire/2000;
+  }
+  return [...rows.values()].sort((a,b)=>a.id-b.id);
  }
  // Sign convention: internal actions on the part to the left of the cut.
  function diagrams(model){
@@ -151,6 +166,6 @@
   });
   return out;
  }
- root.FormaKit={perimeterFaces,example,options,clean,surface,take,read,run,diagrams,bill,fmt,rgb,tint,optics};
+ root.FormaKit={traverseLoads,perimeterFaces,example,options,clean,surface,take,read,run,diagrams,bill,fmt,rgb,tint,optics};
  if(typeof module!=='undefined')module.exports=root.FormaKit;
 })(globalThis);

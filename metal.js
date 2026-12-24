@@ -73,7 +73,27 @@
    }
   }
   const H=upper?50:25,width=upper?50:40,wall=upper?2:k.tube,e=+exploded,plate=18*e;
-  if(upper&&n.direct){
+  if(upper&&n.steel){
+   // The scene already contains the full crossmember. A matching cutaway
+   // of the assumed open channel is shown in the isolated hardware view.
+   if(!scene){
+    box(0,-31.5,0,156,3,42,alu);
+    for(const side of [-1,1]){
+     box(0,-16.5,side*19.5,156,27,3,alu);
+     box(0,-1.5,side*15,156,3,12,steel);
+    }
+    mark('Траверса · эскиз',[62,-17,21],-1);
+   }
+   const nut=-7.5-10*e;
+   box(0,nut,0,21,9,34,zinc);
+   for(const s of [-1,1])box(s*10.5,nut,0,.15,4,27,dark);
+   cylinder(0,plate-17,0,4.2,17.4,steel);
+   thread(0,plate-16.5,0,4.19,15.8,1.3);
+   lathe(0,plate,0,[[0,.01],[0,17.6],[.4,18],[2,18],[2.4,17.6],[2.4,.01]],zinc);
+   mark('Закладная гайка',[-10,nut,15],1);
+   if(e)mark('Резьбовой хвостовик',[4.2,plate-10,0],-1);
+   mark('Опора обушка',[16,plate+1,7],-1);
+  }else if(upper&&n.direct){
    // The mounting interface is sketched only up to the face of the
    // substrate. No embedment, hole depth or anchor product is inferred.
    if(!scene||scene.base){
@@ -251,7 +271,7 @@
   if(!B&&!setup(canvas))return false;
   const dpr=Math.min(devicePixelRatio||1,2),cw=Math.round(w*dpr),ch=Math.round(h*dpr);
   if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
-  const key=[n.id,n.direct,k.type,k.tube,upper,e].join();
+  const key=[n.id,n.direct,n.steel,k.type,k.tube,upper,e].join();
   if(cache!==key){body=make(n,k,upper,e);gl.bufferData(gl.ARRAY_BUFFER,body.mesh,gl.STATIC_DRAW);cache=key;}
   gl.viewport(0,0,cw,ch);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const X=[cos(yaw),0,sin(yaw)],Y=[sin(yaw)*sin(pitch),cos(pitch),-cos(yaw)*sin(pitch)],Z=cross(X,Y);
@@ -316,7 +336,7 @@
     const tubeDir=upper?[0,0,1]:unit(sub(n.axis[1],n.axis[0]));
     const tx=tubeDir[0]*ex[0]+tubeDir[2]*ex[2],tz=tubeDir[0]*ez[0]+tubeDir[2]*ez[2];
     const angle=Math.atan2(tx,tz),slope=tubeDir[1]/Math.max(.001,Math.hypot(tx,tz));
-    const key=[upper,n.direct,!!ortho,upper?0:n.type,n.angle.toFixed(5),detail,angle.toFixed(5),slope.toFixed(5)].join(':');
+    const key=[upper,n.direct,n.steel,!!ortho,upper?0:n.type,n.angle.toFixed(5),detail,angle.toFixed(5),slope.toFixed(5)].join(':');
     let cached=api.map.get(key);
     if(!cached){
      const result=make({...n,upper:[1],lower:[0]},{...k,type:n.type},upper,false,{lite:!detail,angle,slope,base:!!ortho});

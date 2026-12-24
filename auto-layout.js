@@ -21,6 +21,13 @@
   const dx=b[0]-a[0],dz=b[2]-a[2],t=clamp(0,((p[0]-a[0])*dx+(p[2]-a[2])*dz)/(dx*dx+dz*dz||1),1);
   return Math.hypot(p[0]-a[0]-t*dx,p[2]-a[2]-t*dz);
  }
+ function hitsLight(a,b,p){
+  return pointDistance(p,a,b)<(p.radius||.047)+.035||Math.abs(p[0]-b[0])<.06&&Math.abs(p[2]-b[2])<.12;
+ }
+ function hitsBrace(a,b,p){
+  const r=p.radius||.047;
+  return Math.max(a[1],b[1])>=p[1]-r-.006&&pointDistance(p,a,b)<.026+(Math.min(a[1],b[1])<p[1]+r*1.72+.025?r:0);
+ }
  function clash(d,lamps){
   const issue=S.check(d);if(issue)return issue;
   const ns=S.nodes(d),braces=S.braces(d);
@@ -48,14 +55,12 @@
     if(pointDistance([0,0,0],delta(bottom),delta(b[1]))<.035)return 'Трассы тросов пересекаются или слишком близки.';
    }
    for(const {p} of lamps){
-    if(pointDistance(p,a,b)<(p.radius||.047)+.035||Math.abs(p[0]-b[0])<.06&&Math.abs(p[2]-b[2])<.12)
+    if(hitsLight(a,b,p))
      return 'T'+(id+1)+' задевает светильник или провод.';
    }
   }
   for(const [a,b] of braces)for(const {p} of lamps){
-   const r=p.radius||.047;
-   if(Math.max(a[1],b[1])<p[1]-r-.006)continue;
-   if(pointDistance(p,a,b)<.026+(Math.min(a[1],b[1])<p[1]+r*1.72+.025?r:0))return 'Поперечина задевает светильник или провод.';
+   if(hitsBrace(a,b,p))return 'Поперечина задевает светильник или провод.';
   }
   return '';
  }
@@ -119,7 +124,9 @@
   const choices=[],seen=new Set(),types=Array.from({length:n},(_,i)=>k.points?.[i]?.[2]??k.type);
   // Project new candidates onto the two clear strips in room space,
   // accounting for skew and off-centre rooms. Never adjust manual input.
+  const seats=base.route?.traverse?root.Corridor.seats(base.r,base.route):null;
   function avoid(points,alternate){
+   if(seats)return points.map((p,i)=>root.Corridor.snap(base,p,p[0]===.5?((i+alternate)%2?1:-1):0,seats));
    if(!base.route)return points;
    const C=root.Corridor,zone=C.layout(base.r,base.route);
    return points.map(([u,v,type],i)=>{
@@ -133,6 +140,7 @@
    });
   }
   function test(points){
+   if(seats)points=points.map(p=>root.Corridor.snap(base,p,0,seats));
    const sig=JSON.stringify(points);if(seen.has(sig))return;seen.add(sig);tried++;
    const d=S.customEnds({...base,points,rises:points.map(()=>0),lift:points.some(S.inside)?base.lift:0,take:t,rasterArea});
    fallback??=d;
@@ -140,6 +148,50 @@
    const m=K.run(d,null,true),bad=inadmissible(m,false);
    if(bad){reason||=bad;return;}
    choices.push({...d,...metric(d,weights,m)});
+  }
+  // Evaluate actual pairs of seats, including narrower positions to avoid
+  // lamps. Explore several row spacings before trying staggered layouts.
+  if(seats&&seats.inner<=seats.outer){
+   // A lamp can obstruct just one end of a support or its whole crossbar.
+   // Screen both seats separately and retain the clear ones for staggered rows.
+   const available=seats.rows.map(({z})=>[-1,1].map(side=>{
+    for(const ratio of [1,.76,.5,.24,0]){
+     const x=seats.outer*ratio+seats.inner*(1-ratio);
+     const p=root.Corridor.local(c,seats.x+side*x,z,0);
+     if(!p)continue;
+     const d=S.customEnds({...base,points:[p],rises:[0]});
+     const node=S.nodes(d)[0],braces=S.braces(d);
+     if(!g.lamps.some(({p})=>hitsLight(node.lower,node.upper,p)||braces.some(([a,b])=>hitsBrace(a,b,p))))return p;
+    }
+    return null;
+   }));
+   const clear=available.flat().filter(Boolean);
+   if(clear.length>=n){
+    for(const reverse of [false,true])for(const offset of [0,.25,.5,.75,.99]){
+     const seats=reverse?clear.slice().reverse():clear;
+     const selected=types.map((type,i)=>{
+      const [u,v]=seats[Math.floor((i+offset)*seats.length/n)];
+      return [u,v,type];
+     });
+     test(selected);
+    }
+   }
+   for(const ratio of [null,1,.62,0,.3]){
+    const x=seats.outer*ratio+seats.inner*(1-ratio);
+    const rows=(ratio===null?available:seats.rows.map(({z})=>[-1,1].map(side=>root.Corridor.local(c,seats.x+side*x,z,0))))
+     .filter(pair=>pair.every(Boolean));
+    const count=Math.ceil(n/2);
+    if(rows.length<count)continue;
+    for(let start=0;start<=Math.min(3,rows.length-count);start++){
+     for(let stop=rows.length-1;stop>=Math.max(start+count-1,rows.length-4);stop--){
+      const selected=Array.from({length:count},(_,i)=>rows[start+Math.round(i*(stop-start)/Math.max(1,count-1))]);
+      for(const skip of n%2?[0,1,n-1,n,Math.floor(n/2)]:[-1]){
+       const points=selected.flat().filter((_,i)=>i!==skip).map(([u,v],i)=>[u,v,types[i]]);
+       test(points);
+      }
+     }
+    }
+   }
   }
   // Two or more non-collinear rows. Stagger odd counts. Include perimeter
   // solutions for deep recesses and sparse layouts with little headroom.
@@ -186,7 +238,7 @@
    for(const d of choices.slice(0,8))if(!inadmissible(K.run(d),true)){verified=d;break;}
    if(verified)best=verified;else failure='Для проверенных схем не подтверждён заданный допуск.';
   }
-  if(!best){best=fallback;failure=reason||'Нет допустимой схемы. Измените число подвесов или перепад.';}
+  if(!best){best=fallback;failure=seats?'Нет подходящей схемы на траверсах. '+reason:reason||'Нет допустимой схемы. Измените число подвесов или перепад.';}
   return {...best,tried,failure};
  }
  function project(s){

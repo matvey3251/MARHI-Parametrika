@@ -95,3 +95,10 @@
 @media(max-width:850px){.sl-bar>div:last-child{flex-wrap:wrap}}
 .kit-box .cr-route .cr-toggle{color:var(--sage);font:500 12px 'Segoe UI',sans-serif;min-height:26px;padding:2px 6px;border-radius:6px;border:1px solid var(--line);background:var(--surface);width:100%;margin-top:4px}
 .cr-section{pointer-events:none}
+
+.kit-box .cr-mode{display:flex;gap:3px;padding:3px;margin:9px 0;background:var(--line);border-radius:8px}
+.kit-box .cr-mode button{flex:1;background:transparent;color:var(--muted);padding:6px 2px;border-radius:6px;border:0;min-height:29px;font-size:12px}
+.kit-box .cr-mode button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px #16283a18}
+.cr-route .cr-row{display:grid;grid-template-columns:46px 1fr auto;align-items:center;font-size:12px;gap:4px;padding:5px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.cr-route .cr-active{background:#3185d21c;color:var(--sage)}
+.cr-route .cr-limit{line-height:1.38;margin:9px 0 0}
