@@ -75,7 +75,7 @@
     return {best, lo, hi, rank};
   }
 
-  function solve(nodes, loads) {
+  function solve(nodes, loads, preview = false) {
     const base = {
       valid: false, mass: 0, weight: 0, center: null, origin: null, rows: [],
       rank: null, indeterminate: false, force: null, moment: null, reaction: null,
@@ -118,7 +118,11 @@
       // Optional support force acts at origin. It cannot supply any couple.
       // Keep Fy and all three moments even when Fx/Fz can be compensated.
       const constraints = help ? [1, 3, 4, 5] : [0, 1, 2, 3, 4, 5];
-      const {best, lo, hi, rank} = distribute(constraints.map(i => matrix[i]), constraints.map(i => target[i]));
+      const A=constraints.map(i=>matrix[i]),b=constraints.map(i=>target[i]);
+      // Screening only. If the unconstrained minimum is positive, it is also
+      // the constrained minimum. Always enumerate bounds on the final layout.
+      const candidate=preview?face(A,b,(1<<nodes.length)-1):null;
+      const {best, lo, hi, rank}=preview?{best:candidate.t,lo:candidate.t,hi:candidate.t,rank:candidate.rank}:distribute(A,b);
       if (!best) return {...base, rank};
       const residual = matrix.map((r, i) => (dot(r, best) - target[i]) * weight);
       const force = residual.slice(0, 3), moment = residual.slice(3).map(v => v * scale);
@@ -138,7 +142,7 @@
       return {...base, valid: true, reason, rows, rank, indeterminate, force, moment, reaction};
     }
     const result = scenario(false);
-    if (result.valid) return result;
+    if (result.valid || preview) return result;
     const assisted = scenario(true);
     result.reason = 'Тросы не уравновешивают конструкцию в этом положении.';
     if (assisted.valid) result.assisted = assisted;

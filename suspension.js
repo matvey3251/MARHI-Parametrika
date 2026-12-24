@@ -10,6 +10,7 @@
     v.slice(0,2).every(t=>Number.isFinite(t)&&t>=0&&t<=1)&&[0,1,2].includes(v[2]));
  }
  function layout(s){
+  if(s.kit?.auto&&root.FormaAuto)return root.FormaAuto.project(s).points.map(p=>p.slice());
   if(validPoints(s.kit?.points))return s.kit.points.map(a=>a.slice());
   return E.cables({...s,kit:null}).map(({lower:[x,,z]})=>[+(x>0),Math.max(0,Math.min(1,z/s.length+.5)),s.kit?.type||0]);
  }
@@ -24,14 +25,23 @@
    a1[1]+=d.lift;b1[1]+=d.lift;
    out.push([a1,b1],[a,a1],[b,b1]);
   }
+  // A local Z offset is a short raised saddle, never a floating eye.
+  if(d.rises?.some(Boolean))for(const n of nodes(d)){
+   const h=d.rises[n.id]||0;if(!h)continue;
+   const [a,b]=n.axis,delta=b.map((x,j)=>x-a[j]),scale=.08/Math.hypot(...delta);
+   const tips=[-1,1].map(side=>n.lower.map((v,j)=>v+side*delta[j]*scale));
+   out.push(tips);
+   for(const tip of tips)out.push([tip.map((v,j)=>j===1?v-h:v),tip]);
+  }
   return out;
  }
  function customEnds(d){
-  d.ends=d.points.map(p=>{const a=at(d.corners,p[0],p[1]);if(inside(p))a[1]+=d.lift;return a;});
+  d.ends=d.points.map((p,i)=>{const a=at(d.corners,p[0],p[1]);a[1]+=(inside(p)?d.lift:0)+(d.rises?.[i]||0);return a;});
   return d;
  }
  let lastSurface,lastKey,clearance=0;
  function snapshot(s,recess=false){
+  if(s.kit?.auto&&root.FormaAuto)return {...root.FormaAuto.project(s),recess};
   const r=R.clean(s.room),span=E.support(s).span;
   const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>E.warp([x*s.width/2,3.5-s.drop,z*s.length/2],s));
   if(!validPoints(s.kit?.points)&&!s.kit?.vertical)return {r,span,recess,corners,ends:E.cables(s).map(c=>E.warp(c.lower,s))};
@@ -43,11 +53,11 @@
     lastSurface=surf;lastKey=key;
     const min=Math.min(...corners.map(p=>p[1]));let max=Math.max(...corners.map(p=>p[1]));
     if(surf)for(const f of surf)for(const p of f.v)max=Math.max(max,E.warp(p,s)[1]);
-    clearance=Math.ceil((max-min+.045)*1000)/1000;
+    clearance=Math.ceil((max-min+.06)*1000)/1000;
    }
    lift=clearance;
   }
-  return customEnds({r,span,recess,corners,points,vertical,lift});
+  return customEnds({r,span,recess,corners,points,vertical,lift,rises:points.map((_,i)=>s.kit.rises?.[i]||0)});
  }
  function nodes(data){
   const {r,span,ends,points}=data;
@@ -90,6 +100,7 @@
    }else{
     const ring=p=>[[-1,0],[1,0],[1,-.025],[-1,-.025]].map(([u,h])=>fixed([p[0]-.02*u*dz/len,p[1]+h,p[2]+.02*u*dx/len]));
     const i=ring(a),j=ring(b);
+    for(const v of [i.slice().reverse(),j])faces.push({v,kind:3,supportTone:'#647b91'});
     for(let k=0;k<4;k++)faces.push({v:[i[k],i[(k+1)%4],j[(k+1)%4],j[k]],kind:3,supportTone:['#a4b8cb','#698097','#54677a','#8495a7'][k]});
    }
   }
@@ -98,19 +109,31 @@
  function custom(s){
   return nodes(snapshot(s)).map(n=>({upper:fixed(n.upper),lower:fixed(n.lower)}));
  }
+ const minimum=type=>[.265,.36,.285][type]||.265;
  function check(d){
   const list=nodes(d);
   for(const n of list){
    if(n.outside)return 'T'+(n.id+1)+' выходит за границы помещения.';
-   if(n.rise<=0||n.length<(n.type===1?.36:.265))return 'T'+(n.id+1)+' · недостаточно места для двух наконечников. Увеличьте перепад от лотка.';
+   if(n.rise<=0||n.length<minimum(n.type))return 'T'+(n.id+1)+' · недостаточно места для двух наконечников. Увеличьте перепад от лотка.';
+   if(d.points){
+    const dh=d.rises?.[n.id]||0;
+    const clearance=dh?.12:.055;
+    const reach=p=>Math.hypot(p[0]-n.lower[0],p[2]-n.lower[2]);
+    if(n.axis.some(p=>reach(p)<clearance))return 'T'+(n.id+1)+' · сдвиньте площадку от торца профиля.';
+    if(dh&&dh<.05)return 'Для подставки нужно не менее 50 мм высоты.';
+    if(Math.abs(n.lower[0])+.055>d.r.width/2||Math.abs(n.lower[2])+.055>d.r.length/2)return 'Узел за пределами помещения.';
+   }
    for(const b of list.slice(n.id+1)){
-    if([['upper',.115],['lower',.055]].some(([end,gap])=>Math.hypot(...n[end].map((x,i)=>x-b[end][i]))<gap))return 'Сближены T'+(n.id+1)+' и T'+(b.id+1)+'. Раздвиньте точки.';
+    if(d.points&&n.inner&&b.inner&&d.points[n.id][1]!==d.points[b.id][1]&&Math.min(...n.axis.map((a,j)=>Math.hypot(...a.map((v,k)=>v-b.axis[j][k]))))<.055)return 'Поперечины пересекаются. Совместите их или раздвиньте.';
+    const gap=(d.rises?.[n.id] ? .105:.03)+(d.rises?.[b.id] ? .105:.03);
+    if([['upper',.115],['lower',gap]].some(([end,gap])=>Math.hypot(...n[end].map((x,i)=>x-b[end][i]))<gap))return 'Сближены T'+(n.id+1)+' и T'+(b.id+1)+'. Раздвиньте точки.';
    }
   }
   return '';
  }
  // Only model dimensions and end coordinates travel with the link. No storage dependency.
  function encode(d){
+  if(d.points&&d.rises?.some(Boolean))return [3,+d.recess,d.r.width,d.r.length,d.r.height,d.span,...d.corners.flat(),+d.vertical,d.lift,...d.points.flatMap((p,i)=>[...p,d.rises[i]||0])].map(n=>Number(n.toFixed(9))).join(',');
   if(d.points)return [2,+d.recess,d.r.width,d.r.length,d.r.height,d.span,...d.corners.flat(),+d.vertical,d.lift,...d.points.flat()].map(n=>Number(n.toFixed(9))).join(',');
   return [1,+d.recess,d.r.width,d.r.length,d.r.height,d.span,...d.corners.flat(),...d.ends.flat()].map(n=>Number(n.toFixed(9))).join(',');
  }
@@ -119,12 +142,16 @@
   const parts=hash.split(',');
   if((parts[0]==="1"&&parts.length!==36)||parts.some(v=>!v||!Number.isFinite(+v)||Math.abs(+v)>50))return null;
   const [version,variant,width,length,height,span,...a]=parts.map(Number);
-  if(![1,2].includes(version)||![0,1].includes(variant)||width<3.6||width>8||length<10||length>24||height<3.8||height>6||span<1||span>50)return null;
-  if(version===2){
+  if(![1,2,3].includes(version)||![0,1].includes(variant)||width<3.6||width>8||length<10||length>24||height<3.8||height>6||span<1||span>50)return null;
+  if(version===2||version===3){
    const corners=Array.from({length:4},(_,i)=>a.slice(i*3,i*3+3)),vertical=a[12],lift=a[13];
-   const points=Array.from({length:Math.ceil((a.length-14)/3)},(_,i)=>a.slice(14+3*i,17+3*i));
+   const stride=version===3?4:3;
+   if(a.length<14||(a.length-14)%stride)return null;
+   const points=Array.from({length:(a.length-14)/stride},(_,i)=>a.slice(14+stride*i,17+stride*i));
+   const rises=points.map((_,i)=>stride===4?a[17+stride*i]:0);
+   if(rises.some(h=>h<0||h>.9))return null;
    if(!validPoints(points)||![0,1].includes(vertical)||!(lift>=0&&lift<=5)||corners.some(p=>p[1]>=3.5||p[1]<0))return null;
-   return customEnds({r:R.clean({designVersion:2,width,length,height}),span,recess:!!variant,corners,vertical:!!vertical,lift,points});
+   return customEnds({r:R.clean({designVersion:2,width,length,height}),span,recess:!!variant,corners,vertical:!!vertical,lift,points,rises});
   }
   const p=Array.from({length:10},(_,i)=>a.slice(i*3,i*3+3));
   if(p.some(v=>v[1]>=3.5||v[1]<0))return null;
@@ -150,6 +177,6 @@
     }[key]||['#415d84','#6c89ab','#8faac8'])[i>>1]
   }));
  }
- root.Suspension={MAX,standard,struts,layout,validPoints,parts,custom,inside,at,braces,check,snapshot,nodes,encode,decode,href,box,fixed};
+ root.Suspension={MAX,customEnds,minimum,standard,struts,layout,validPoints,parts,custom,inside,at,braces,check,snapshot,nodes,encode,decode,href,box,fixed};
  if(typeof module!=='undefined')module.exports=root.Suspension;
 })(globalThis);

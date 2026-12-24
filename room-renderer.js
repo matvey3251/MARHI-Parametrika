@@ -14,6 +14,7 @@ varying vec3 world, tint, surface;
 uniform sampler2D grainMap, spots;
 uniform bool selective;
 uniform vec4 sheet;
+uniform vec3 optics; // diffuse transmission, scattering, gloss
 uniform vec3 room, eye, lamp;
 uniform vec4 windows;
 uniform vec4 lighting;
@@ -61,6 +62,7 @@ void main(){
  if(m==0.){gl_FragColor=vec4(tint,surface.z);return;}
  // A mask identifies illuminated inserts. The soft field adds nearby bounce.
  float spill=selective?texture2D(spots,clamp(p.xz/vec2(12.,28.)+.5,0.,1.)).r:1.;
+ if(m>=3.&&m<=12.)glow*=.22+1.25*optics.x;
  bool hasLamp=m==14.||m==15.;
  if(hasLamp)m-=13.;
  if(selective){
@@ -72,20 +74,33 @@ void main(){
   vec3 glass=mix(vec3(.48+.25*day),lamp*1.5,min(1.,glow*1.5));
   gl_FragColor=vec4(clamp(glass,0.,1.),1.);return;
  }
- // Fold luminance and slight fibre mottling in the diffuser.
+ // The sheet is a diffuse transmitter. Keep depth testing, scatter the
+ // source through the folded wall, and filter bounce onto the room.
  if(m==1.||m==2.){
-  float fibre=(noise2(uv*385.)-.5)*.045+(cloud(uv*66.)-.5)*.05;
   float fold=clamp(surface.y,0.,1.);
-  float a=m==2.?1.:.32+.54*fold+.15*tint.r;
-  float edgeShade=m==1.?(.80+.2*smoothstep(0.,.39,fold)):1.;
-  vec3 paper=tint*(.19+day*.94)*vec3(.95,.97,1.)*(.84+.16*fold);
-  if(selective)paper*=.84;
-  vec3 lit=lamp*(.46+.76*a)*(.55+.45*tint.r);
-  col=(paper*(1.-.67*glow)+lit*glow)*edgeShade;
-  if(m==2.)col+=lamp*glow*.105;
-  col*=mix(vec3(1.),sheet.rgb,1.-glow*(.17+.28*sheet.a));
-  float layer=.014*sin(p.y*2600.)*(1.-sheet.a);
-  col+=finish*(fibre*(.15+.85*sheet.a)+layer);
+  vec3 n=vec3(tint.g,-sqrt(max(0.,1.-dot(tint.gb,tint.gb))),tint.b);
+  vec3 viewDir=-ray;
+  if(dot(n,viewDir)<0.)n=-n;
+  float facing=clamp(dot(n,viewDir),0.,1.);
+  vec3 halfDir=normalize(viewDir+normalize(vec3(-.72,.63,lighting.w)));
+  float sheen=pow(max(0.,dot(n,halfDir)),mix(32.,6.,sheet.a))+.32*pow(1.-facing,3.);
+  vec2 st=m==2.?p.xz:uv;
+  float fibre=(noise2(st*vec2(88.,920.))-.5)*.11+(noise2(st.yx*vec2(210.,680.))-.5)*.065+(cloud(st*37.)-.5)*.17;
+  float layer=m==2.?dot(p.xz,vec2(.707,.707)):p.y;
+  float ridge=sin(layer*2300.)*.03+sin(layer*480.)*.012;
+  ridge*=1.-smoothstep(.55,3.8,length(eye-p));
+  float pattern=mix(ridge+.035*(noise2(st*138.)-.5),fibre,sheet.a);
+  float edgeShade=m==1.?(.79+.21*smoothstep(0.,.39,fold)):1.;
+  float profile=m==2.?1.:.22+.58*fold+.16*tint.r;
+  float scatter=optics.y;
+  float pass=optics.x*mix(.68,1.,facing*.65+scatter*.35);
+  float power=clamp(pass*glow*1.72,0.,1.);
+  vec3 stock=sheet.rgb*mix(vec3(.94,.97,1.),vec3(1.,.985,.935),sheet.a);
+  vec3 base=stock*tint.r*(.225+day*.87)*(.82+.18*fold)*(selective?.85:1.);
+  vec3 lit=lamp*mix(sheet.rgb,sqrt(sheet.rgb),scatter)*(.40+mix(profile,.74,.5*scatter))*(.62+.52*tint.r);
+  col=(base*(1.-power*.56)+lit*power)*edgeShade;
+  col+=day*sheen*optics.z;
+  col*=1.+pattern*finish;
  }else if(m==3.){
   // Window reflections use the reflected view ray and planes of the room.
   vec3 reflected=vec3(-ray.x,ray.yz);
@@ -176,7 +191,7 @@ void main(){
    this.parallel=view==='mounts';
    const enabled=(!!s.room?.enabled&&view==='model')||(this.studio&&!!root.FormaMetal&&s.cables);if(enabled&&!attempted)initialise(stage);this.active=enabled&&!!gl&&!error.includes('Контекст');if(canvas)canvas.style.display=this.active?'block':'none';return this.active;},status:()=>({ready:!!gl,textured:api.textured,error}),eye};
  function color(face,s){if(face.opacity<1)return face.color||[1,1,1];if(face.room){const [a,b,c]=face.v,u=b.map((v,i)=>v-a[i]),v=c.map((q,i)=>q-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1,k=.86+.14*Math.abs((n[0]*.3+n[1]*.8+n[2]*.4)/l);return(face.color||[1,1,1]).map(v=>v*k);}
-  if(face.kind===3)return [.48,.55,.63];if(face.kind===2)return [.51,.57,.66];const [a,b,c]=face.v.map(p=>CeilingEdit.warp(p,s)),u=b.map((v,i)=>v-a[i]),v=c.map((q,i)=>q-a[i]);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];if(n[1]>0)n=n.map(v=>-v);const len=Math.hypot(...n)||1,az=s.lightDirection*Math.PI/180,el=s.lightElevation*Math.PI/180,L=[Math.cos(az)*Math.cos(el),-Math.sin(el),Math.sin(az)*Math.cos(el)],dot=n.reduce((sum,v,i)=>sum+v/len*L[i],0),lit=Math.max(0,(dot+s.shadowSoftness)/(1+s.shadowSoftness)),occlusion=face.kind?.16*(1-s.shadowSoftness):0,shade=(255-s.shadowStrength*(155*(1-lit)+65*occlusion))/255;return[shade,shade,shade];}
+  if(face.kind===3)return [.48,.55,.63];if(face.kind===2)return [.51,.57,.66];const [a,b,c]=face.v.map(p=>CeilingEdit.warp(p,s)),u=b.map((v,i)=>v-a[i]),v=c.map((q,i)=>q-a[i]);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];if(n[1]>0)n=n.map(v=>-v);const len=Math.hypot(...n)||1,az=s.lightDirection*Math.PI/180,el=s.lightElevation*Math.PI/180,L=[Math.cos(az)*Math.cos(el),-Math.sin(el),Math.sin(az)*Math.cos(el)],dot=n.reduce((sum,v,i)=>sum+v/len*L[i],0),lit=Math.max(0,(dot+s.shadowSoftness)/(1+s.shadowSoftness)),occlusion=face.kind?.16*(1-s.shadowSoftness):0,shade=(255-s.shadowStrength*(155*(1-lit)+65*occlusion))/255;return[shade,n[0]/len,n[2]/len];}
  function triangles(faces){return faces.flatMap(f=>Array.from({length:f.v.length-2},(_,i)=>({...f,v:[f.v[0],f.v[i+1],f.v[i+2]],fold:f.kind===0?(i===0?[0,0,1]:[0,1,1]):null,texture:false})));}
  const materials={glass:3,floor:4,ceiling:5,panel:6,door:7,wall:8,bench:9,picture:10,seat:11,strip:12,bulb:16,socket:13};
  function lamp(k){
@@ -213,6 +228,8 @@ void main(){
   updateSpots(centers);
   gl.uniform1i(uniform('spots'),1);
   const hue=root.FormaKit?root.FormaKit.rgb(s.kit):[1,1,1];
+  const o=root.FormaKit?.optics?.(s.kit)||{transmission:.4,scatter:.8,gloss:.1};
+  gl.uniform3f(uniform('optics'),o.transmission,o.scatter,o.gloss);
   gl.uniform4f(uniform('sheet'),...hue,s.kit?.material==='pla'?0:1);
   gl.uniform1i(uniform('selective'),s.selective?1:0);
   gl.uniform1i(uniform('cutaway'),r.cutaway?1:0);

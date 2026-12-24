@@ -13,7 +13,7 @@
   const angle=n.angle*PI/180,sg=(n.upper[0]>=n.lower[0]?1:-1),sx=sin(angle)*sg,sy=cos(angle),sign=upper?-1:1;
   let transform=([x,y,z])=>[sign*x,sign*y,z];
   const plain=transform;
-  if(scene){const c=cos(scene.angle),s=sin(scene.angle);transform=p=>{const [x,y,z]=plain(p);return [x*c+z*s,y,z*c-x*s];};}
+  if(scene){const c=cos(scene.angle),s=sin(scene.angle);transform=p=>{const [x,y,z]=plain(p);return [x*c+z*s,y+z*(scene.slope||0),z*c-x*s];};}
   const mark=(name,p,side)=>labels.push([name,transform(p),side]);
   function vertex(p,N,C){
    for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i]);}
@@ -273,33 +273,35 @@
   const map=new Map(),api={prog,map,loc:key=>gl.getUniformLocation(prog,key)};
   storage.set(gl,api);return api;
  }
+ // Camera basis vectors are transformed by R^T. Mesh endpoints need R.
+ function toWorld(v,ex){return [ex[0]*v[0]-ex[2]*v[2],v[1],ex[2]*v[0]+ex[0]*v[2]];}
  function prepareScene(gl,d,k,camera,height,ortho){
   const api=storage.get(gl)||initScene(gl),batch=[],lines=[],basis=camera.basis(),used=new Set();
   for(const n of Suspension.nodes(d)){
    if(!d.points)n.type=k.type;
    const a=n.lower,b=n.upper;
    const ex=n.offset>1e-8?[(b[0]-a[0])/n.offset,0,(b[2]-a[2])/n.offset]:[1,0,0],ez=[-ex[2],0,ex[0]];
-   const rotate=v=>[v[0]*ex[0]+v[2]*ex[2],v[1],v[0]*ez[0]+v[2]*ez[2]];
-   const axis=rotate;
+   const toLocal=v=>[v[0]*ex[0]+v[2]*ex[2],v[1],v[0]*ez[0]+v[2]*ez[2]];
+   const axis=toLocal;
    const ends=[];
    for(const upper of [false,true]){
     const p=upper?b:a,origin=camera.space(Suspension.fixed(p)),size=camera.focal(height)/(ortho||Math.max(.05,origin[2]));
     const detail=size>1050&&origin[2]>camera.near;
     const tubeDir=upper?[0,0,1]:unit(sub(n.axis[1],n.axis[0]));
     const tx=tubeDir[0]*ex[0]+tubeDir[2]*ex[2],tz=tubeDir[0]*ez[0]+tubeDir[2]*ez[2];
-    const angle=Math.atan2(tx,tz);
-    const key=[upper,upper?0:n.type,n.angle.toFixed(5),detail,angle.toFixed(5)].join(':');
+    const angle=Math.atan2(tx,tz),slope=tubeDir[1]/Math.max(.001,Math.hypot(tx,tz));
+    const key=[upper,upper?0:n.type,n.angle.toFixed(5),detail,angle.toFixed(5),slope.toFixed(5)].join(':');
     let cached=api.map.get(key);
     if(!cached){
-     const result=make({...n,upper:[1],lower:[0]},{...k,type:n.type},upper,false,{lite:!detail,angle});
+     const result=make({...n,upper:[1],lower:[0]},{...k,type:n.type},upper,false,{lite:!detail,angle,slope});
      const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,result.mesh,gl.STATIC_DRAW);
      cached={buffer,count:result.mesh.length/9,end:result.end};api.map.set(key,cached);
     }
     used.add(key);
     batch.push({...cached,origin,X:axis(basis.right),Y:axis(basis.up),Z:axis(basis.forward)});
-    ends.push(add(p,mul(rotate(cached.end),.001)));
+    ends.push(add(p,mul(toWorld(cached.end,ex),.001)));
    }
-   if((ends[1][1]-ends[0][1])*n.rise>0)lines.push(...RoomModel.cableMesh(...ends));
+   if(sub(ends[1],ends[0]).reduce((t,v,i)=>t+v*(b[i]-a[i]),0)>0)lines.push(...RoomModel.cableMesh(...ends));
   }
   for(const [key,c] of api.map)if(!used.has(key)){gl.deleteBuffer(c.buffer);api.map.delete(key);}
   function draw(width,near,far){
@@ -318,5 +320,5 @@
   }
   return {draw,lines};
  }
-root.FormaMetal={make,paint,prepareScene};
+root.FormaMetal={make,paint,prepareScene,toWorld};
 })(globalThis);

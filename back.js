@@ -3,8 +3,8 @@
  // Keep history entries on the same release when an older editor is still cached.
  function pinRelease(){
   const url=new URL(location.href);
-  if(url.searchParams.get('rev')!=='slings2'){
-   url.searchParams.set('rev','slings2');history.replaceState(history.state,'',url);
+  if(url.searchParams.get('rev')!=='balance1'){
+   url.searchParams.set('rev','balance1');history.replaceState(history.state,'',url);
   }
  }
  pinRelease();
@@ -12,7 +12,7 @@
   const a=e.target.closest('a[href]');if(!a||a.hasAttribute('download'))return;
   const url=new URL(a.href,location.href);
   if(url.origin!==location.origin||!url.pathname.endsWith('.html')||url.pathname===location.pathname)return;
-  url.searchParams.set('rev','slings2');a.href=url.href;
+  url.searchParams.set('rev','balance1');a.href=url.href;
  },true);
  const header=document.querySelector('body>header');if(!header)return;
  const btn=document.createElement('button');btn.type='button';btn.className='forma-prev';btn.innerHTML='<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10H3m6-6-6 6 6 6"/></svg>Назад';

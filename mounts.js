@@ -31,40 +31,134 @@
   lower.onclick=()=>inspect('lower');upper.onclick=()=>inspect('upper');full.onclick=()=>enter();
   function screen(p){return projection(S.fixed(p));}
   function position(e,p){e.style.transform='translate('+p[0].toFixed(2)+'px,'+p[1].toFixed(2)+'px)';}
+  let activePin=false;
+  const gizmo=document.createElement('div'),tools=document.createElement('div');
+  gizmo.className='sl-gizmo';tools.className='sl-bar';
+  overlay.append(gizmo);stage.append(tools);
+  tools.innerHTML='<div><b></b><span role="status"></span></div><div><button type="button" title="Пересчитать все точки">Авто</button><button type="button">Приблизить</button><a>Узел 3D</a><button type="button" aria-label="Закрыть перемещение">×</button></div>';
+  const [reset,inspectButton,inspectLink,dismiss]=tools.lastElementChild.children;
+  const feedback=tools.querySelector('span');
+  const message=(v,error=false)=>{feedback.textContent=v;tools.classList.toggle('sl-error',error);};
+  ops.message=reason=>message(reason,true);
+  reset.onclick=()=>editor.automatic();
+  inspectButton.onclick=()=>{activePin=false;if(panel.hidden)tab.click();if(!saved)enter();inspect('lower');};
+  function hide(){activePin=false;drag=null;draw();}
+  dismiss.onclick=hide;
+  canvas.addEventListener('pointerdown',()=>{if(activePin)hide();},true);
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&activePin)hide();});
+  const axes=[0,2,1].map((axis,i)=>{
+   const el=document.createElement('button'),name='XYZ'[i];
+   el.type='button';el.className='sl-axis';el.style.setProperty('--axis',['#c23b3a','#168154','#1764cb'][i]);
+   el.innerHTML='<i>'+name+'</i>';el.title='Переместить по '+name;el.setAttribute('aria-label',el.title);
+   gizmo.append(el);bind(el,()=>editor.index,axis);return {el,axis};
+  });
+  function activate(id){
+   activePin=true;api.selectCell(-1);editor.select(id);
+  }
+  function showHandles(n){
+   const o=screen(n.lower);
+   position(gizmo,o);
+   for(const {el,axis} of axes){
+    const p=n.lower.slice();p[axis]+=.01;
+    const q=screen(p),dx=q[0]-o[0],dy=q[1]-o[1];
+    const small=Math.hypot(dx,dy)<.015;
+    let angle=small?-Math.PI/2:Math.atan2(dy,dx);
+    el.style.transform='rotate('+angle+'rad)';
+    el.firstChild.style.transform='rotate('+(-angle)+'rad)';
+   }
+   tools.querySelector('b').textContent='T'+(n.id+1)+' · '+FormaKit.options[n.type].short;
+   reset.setAttribute('aria-pressed',String(state.kit.auto));
+   inspectLink.href=S.href(n.id,data,'hardware');
+   if(!drag)message('Тяните за центр или за стрелку. '+(state.kit.auto?'После сдвига включится ручной режим.':'Ручное размещение.'));
+  }
+  // Recover the world displacement by inverting the actual projection at the
+  // handle, including the orthographic workspace and the perspective room.
+  function target(g,dx,dy){
+   const p=g.at.slice(),o=screen(p),dirs=g.axis===null?[0,2]:[g.axis];
+   for(let it=0;it<5;it++){
+    const q=screen(p),x=o[0]+dx-q[0],y=o[1]+dy-q[1];
+    const step=j=>{const a=p.slice();a[j]+=.001;const b=screen(a);return [(b[0]-q[0])*1000,(b[1]-q[1])*1000];};
+    const [a,b]=step(dirs[0]);
+    if(dirs.length===1){
+     const den=a*a+b*b;
+     if(den<4){p[g.axis]=g.at[g.axis]-dy*.003;break;}
+     p[g.axis]+=(x*a+y*b)/den;
+    }else{
+     const [c,e]=step(2),det=a*e-b*c;
+     if(Math.abs(det)<.015*Math.hypot(a,b)*Math.hypot(c,e)||Math.abs(det)<.01)return null;
+     p[0]+=(x*e-y*c)/det;p[2]+=(a*y-b*x)/det;
+    }
+    if(!p.every(Number.isFinite))return null;
+   }
+   const [u,v]=g.point;
+   if(g.axis===1){
+    const h=Math.max(0,Math.min(.9,g.h+p[1]-g.at[1]));
+    return [u,v,h<.025?0:Math.max(.05,h)];
+   }
+   const pos=editor.inverse(data.corners.map(a=>[a[0],a[2]]),p[0],p[2]);
+   if(!pos)return null;
+   if(g.axis===0&&Math.abs(pos[1]-v)<.001)pos[1]=v;
+   if(g.axis===2&&Math.abs(pos[0]-u)<.001)pos[0]=u;
+   return [...pos,g.h];
+  }
+  function preview(e){
+   const g=drag;if(!g||e.pointerId!==g.id)return;
+   const dx=e.clientX-g.x,dy=e.clientY-g.y;
+   if(!g.moved&&Math.hypot(dx,dy)<4)return;
+   g.moved=true;
+   const next=target(g,dx,dy);
+   g.next=null;
+   if(!next){message('Поверните модель для перемещения в плане.',true);return;}
+   const test=editor.candidate(...next),trial=S.snapshot(test),n=S.nodes(trial)[g.node];
+   const issue=FormaAuto.clash(trial,FormaAuto.sample(state).lamps);
+   if(issue){message(issue,true);return;}
+   g.next=next;
+   const savedKit=state.kit;
+   try{state.kit=test.kit;original();}finally{state.kit=savedKit;}
+   const group=groups[g.node];
+   position(group.pin,screen(n.lower));position(group.top,screen(n.top));position(group.terminal,screen(n.upper));
+   group.tag.hidden=group.leader.hidden=true;
+   showHandles(n);
+   message('X '+Math.round(n.lower[0]*1000)+'   Y '+Math.round(n.lower[2]*1000)+'   Z '+Math.round(n.lower[1]*1000)+' мм · отпустите для проверки');
+  }
+  function bind(el,id,axis=null){
+   el.onpointerdown=e=>{
+    if(e.button!==0||drag)return;e.preventDefault();e.stopPropagation();
+    const node=id();if(!activePin||editor.index!==node)activate(node);
+    el.setPointerCapture(e.pointerId);
+    drag={node,axis,id:e.pointerId,x:e.clientX,y:e.clientY,point:S.layout(state)[node],h:data.rises?.[node]||0,at:nodes[node].lower};
+   };
+   el.onpointermove=preview;
+   el.onpointerup=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const g=drag;drag=null;
+    if(g.next)editor.move(...g.next);
+    else if(g.moved){const reason=feedback.textContent;draw();message(reason,true);}
+   };
+   el.onpointercancel=()=>{drag=null;draw();};
+   el.onkeydown=e=>{
+    const sign=({ArrowLeft:-1,ArrowRight:1,ArrowUp:1,ArrowDown:-1})[e.key];if(!sign)return;
+    e.preventDefault();const node=id();activate(node);const [u,v]=S.layout(state)[node],h=data.rises?.[node]||0;
+    const dir=axis??(e.key==='ArrowLeft'||e.key==='ArrowRight'?2:0);
+    editor.move(u+(dir===0?sign*.01:0),v+(dir===2?sign*.01:0),dir===1?Math.max(0,h+sign*.05):h);
+   };
+   el.onclick=e=>{if(!e.detail)activate(id());};
+  }
   function group(id){
    const el=(name,cls,title)=>{
     const a=document.createElement(name);a.className=cls;a.title=title;a.setAttribute('aria-label',title);overlay.append(a);return a;
    };
    const tag=el('button','sl-tag','Выбрать подвес T'+(id+1));tag.textContent='T'+(id+1);tag.type='button';
-   const pin=el('button','sl-pin','Передвинуть T'+(id+1)+' · нажмите для увеличения');pin.type='button';
+   const pin=el('button','sl-pin','Передвинуть T'+(id+1)+' · выбрать и переместить');pin.type='button';
    const top=el('a','sl-end sl-slab','T'+(id+1)+' · у перекрытия');
    const terminal=el('a','sl-end','T'+(id+1)+' · у лотка');
    const link=el('a','sl-end','T'+(id+1)+' · крепление рамы');
    const leader=el('i','sl-lead','');
-   tag.onclick=()=>{if(id===editor.index)inspect('lower');else editor.select(id);};
-   pin.onkeydown=e=>{
-    const dir={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];if(!dir)return;
-    e.preventDefault();editor.select(id);const [u,v]=S.layout(state)[id];editor.move(u+dir[0]*.01,v+dir[1]*.01);
-   };
-   pin.onclick=e=>{if(!e.detail){editor.select(id);inspect('lower');}};
-   pin.onpointerdown=e=>{
-    if(e.button!==0||drag)return;e.preventDefault();e.stopPropagation();
-    editor.select(id);pin.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,node:id,poly:data.corners.map(screen)};
-   };
-   pin.onpointermove=e=>{
-    if(!drag||drag.id!==e.pointerId)return;
-    const rect=stage.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
-    const pos=editor.inverse(drag.poly,x,y);if(!pos)return;
-    drag.next=pos;position(pin,S.at(drag.poly,...pos));pin.classList.add('sl-drag');
-   };
-   pin.onpointerup=e=>{
-    if(!drag||e.pointerId!==drag.id)return;
-    const old=drag;drag=null;pin.classList.remove('sl-drag');
-    if(Math.hypot(e.clientX-old.x,e.clientY-old.y)<5)inspect('lower');
-    else if(old.next)editor.move(...old.next);else draw();
-   };
-   pin.onpointercancel=()=>{drag=null;pin.classList.remove('sl-drag');draw();};
+   tag.onclick=()=>activate(id);
+   bind(pin,()=>id);
+   for(const a of [top,terminal]){
+    a.onclick=e=>{e.preventDefault();activate(id);};
+   }
    return {id,tag,pin,top,terminal,link,leader,all:[tag,pin,top,terminal,link,leader]};
   }
   function update(){
@@ -91,16 +185,21 @@
     detail.href=S.href(id,data,zoom==='upper'?'terminal':'hardware');
     lower.setAttribute('aria-pressed',String(zoom==='lower'));upper.setAttribute('aria-pressed',String(zoom==='upper'));
    }
-   overlay.hidden=!visible||!!zoom;if(overlay.hidden)return;
+   overlay.hidden=!visible||!!zoom;
+   tools.hidden=gizmo.hidden=overlay.hidden||!activePin;
+   if(overlay.hidden)return;
    const inside=p=>p[2]>camera.near&&p[0]>=0&&p[0]<=W&&p[1]>=0&&p[1]<=H,taken=[];
+   if(activePin){
+    const n=nodes[editor.index];gizmo.hidden=!inside(screen(n.lower));showHandles(n);
+   }
    for(const g of groups){
     const n=nodes[g.id],a=screen(n.lower),b=screen(n.upper),c=screen(n.top);
-    const active=g.id===editor.index;
-    for(const [el,p,on] of [[g.top,c,true],[g.terminal,b,true],[g.link,a,!focused],[g.pin,a,focused]]){
+    const active=g.id===editor.index;g.pin.classList.toggle("sl-selected",active&&activePin);
+    for(const [el,p,on] of [[g.top,c,true],[g.terminal,b,true],[g.link,a,false],[g.pin,a,true]]){
      el.hidden=!on||!inside(p);if(!el.hidden&&!(drag?.node===g.id&&el===g.pin))position(el,p);
     }
-    g.tag.hidden=g.leader.hidden=!focused||!inside(a);if(g.tag.hidden)continue;
-    g.tag.setAttribute('aria-pressed',String(active));g.pin.classList.toggle('sl-selected',active);
+    g.tag.hidden=g.leader.hidden=!focused||!inside(a)||(active&&activePin);if(g.tag.hidden)continue;
+    g.tag.setAttribute('aria-pressed',String(active));
     const center=screen(S.at(data.corners,.5,.5));
     const dx=a[0]<center[0]?-1:1,dy=a[1]<center[1]?-1:1;
     let x,y;
@@ -141,6 +240,7 @@
    ));
   }
   function enter(){
+   activePin=false;
    if(panel.hidden)return;show();zoom='';editor.refresh();
    if(!saved){
     saved={view,yaw:camera.yaw,pitch:camera.pitch,target:camera.target.slice(),distance:camera.distance,lamp:stage.dataset.lampView,
@@ -154,7 +254,7 @@
   }
   function leave(restore=true){
    if(!saved)return;
-   const prev=saved;saved=null;zoom='';editor.refresh();
+   const prev=saved;activePin=false;saved=null;zoom='';editor.refresh();
    delete stage.dataset.mountView;
    if(restore){
     if(prev.view!==view)document.querySelector('[data-view='+prev.view+']')?.click();
@@ -172,7 +272,7 @@
   window.addEventListener('ceiling:camera',()=>{
    if(stage.dataset.mountView)document.getElementById('viewlabel').textContent='АКСОНОМЕТРИЯ / ПОДВЕСЫ';
   });
-  window.addEventListener('ceiling:reset',()=>leave(false));
+  window.addEventListener('ceiling:reset',()=>{activePin=false;leave(false);});
   window.addEventListener('ceiling:updated',()=>{if(!state.cables&&saved)leave();update();});
   const jump=()=>{if(location.hash==='#mounts'){tab.click();if(!saved&&state.cables)enter();}};
   const remember=()=>{
