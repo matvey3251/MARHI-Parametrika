@@ -80,19 +80,14 @@
   }
 
   function shell(cell, state, surfaceY, inverted) {
-    const influence = cell.f || 0;
-    const opening = Math.min(0.65, state.opening * (state.rules.opening ? 1 - state.openingGain * influence : 1));
-    const depth = state.depth * (state.rules.depth ? 1 - state.depthGain + state.depthGain * influence : 1);
-    const baseY = surfaceY(cell.p[0], cell.p[1]);
-    const innerY = baseY + (inverted ? 1 : -1) * depth;
-    const outer = cell.poly.map(p => [p[0], baseY, p[1]]);
-    const inner = cell.poly.map(p => [cell.p[0] + (p[0] - cell.p[0]) * opening, innerY, cell.p[1] + (p[1] - cell.p[1]) * opening]);
+    const layout = typeof CellLayout!=='undefined'?CellLayout:require('./cell-layout.js');
+    const {outer,inner,caps}=layout.shape(cell,state,surfaceY,inverted);
     const triangles = [];
     for (let i = 0; i < outer.length; i++) {
       const next = (i + 1) % outer.length;
       triangles.push([outer[i], outer[next], inner[next]], [outer[i], inner[next], inner[i]]);
     }
-    for (let i = 1; i < inner.length - 1; i++) triangles.push([inner[0], inner[i], inner[i + 1]]);
+    for (const cap of caps) for (let i = 1; i < cap.length - 1; i++) triangles.push([cap[0], cap[i], cap[i + 1]]);
     return { outer, inner, triangles, bounds: bounds(outer.concat(inner)) };
   }
 

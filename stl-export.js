@@ -13,7 +13,8 @@
       const edges=new Map();
       for(const f of faces){
         this.face(f);
-        this.face(f.map(offset).reverse());
+        // Reverse the winding while keeping the same fan diagonal for a non-planar fold.
+        this.face([f[0],...f.slice(1).reverse()].map(offset));
         f.forEach((a,i)=>{
           const b=f[(i+1)%f.length], k=edgeKey(a,b);
           if(edges.has(k)) edges.get(k).count++;

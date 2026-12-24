@@ -54,10 +54,7 @@
   };
   function cellGeometry(index) {
     const c=polygons[index]; if(!c) return null;
-    const d=state.depth*(state.rules.depth?1-state.depthGain+state.depthGain*c.f:1);
-    const opening=Math.min(.65,state.opening*(state.rules.opening?1-state.openingGain*c.f:1));
-    const y=surfaceY(...c.p),sign=inverted?1:-1;
-    return {outer:c.poly.map(p=>[p[0],y,p[1]]),inner:c.poly.map(p=>[c.p[0]+(p[0]-c.p[0])*opening,y+sign*d,c.p[1]+(p[1]-c.p[1])*opening]),depth:d};
+    return CellLayout.shape(c,state,surfaceY,inverted);
   }
   function summary(index) {
     const c=polygons[index]; if(!c) return null;
@@ -127,10 +124,10 @@
     polygons.forEach((_,index)=>{
       const g=cellGeometry(index),shell=[];
       if(state.inserts) {
-        shell.push(g.inner);
+        shell.push(...g.caps);
         g.outer.forEach((a,i)=>shell.push([a,g.outer[(i+1)%g.outer.length],g.inner[(i+1)%g.outer.length],g.inner[i]]));
       }
-      if(state.frame) shell.push(...CellLayout.frame(polygons[index],surfaceY,state.frameThickness/1000));
+      if(state.frame) shell.push(...CellLayout.frame(polygons[index],surfaceY,state.frameThickness/1000,state));
       shell.forEach(poly=>{for(let i=1;i<poly.length-1;i++) triangles.push({index,v:[poly[0],poly[i],poly[i+1]]});});
     });
     triangles.sort((a,b)=>b.v.reduce((s,p)=>s+projection(p)[2],0)-a.v.reduce((s,p)=>s+projection(p)[2],0));
@@ -174,6 +171,11 @@
   window.CeilingStudio={
     defaults:structuredClone(defaults),getState:snapshot,
     setState(patch){flushHistory();state=validate({...state,...patch,rules:{...state.rules,...patch.rules}});ui();build();persist();flushHistory();draw();},
+    setLamps(patch){
+      flushHistory();
+      Object.assign(state,CeilingEdit.design.clean({...state,...patch}));
+      persist();flushHistory();draw();
+    },
     resetModel(){
       flushHistory();selectedCell=-1;selectionPoint=null;grid=true;diagnosticsEnabled=false;report=null;dirtyReport=true;
       state=validate({...structuredClone(defaults),edit:CeilingEdit.clean()});view='model';currentOrientation='perspective';camera.yaw=-.65;camera.pitch=.8;

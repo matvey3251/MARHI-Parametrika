@@ -71,16 +71,43 @@
     };
     return angles.map((a,i)=>{const b=angles[(i+1)%angles.length];return[ray(outer,a),ray(outer,b),ray(inner,b),ray(inner,a)];});
   }
-  function frame(cell,surface,thickness=.0015){
+  // Evaluate the wave on the shared sheet before forming the individual folds.
+  // Subdivide long edges for curved sheets, including coarse/fine adaptive junctions.
+  function sample(loop,state) {
+    if(!state?.rules?.wave || !state.waveAmplitude)return loop;
+    return loop.flatMap(([x,z],i)=>{
+      const [u,v]=loop[(i+1)%loop.length];
+      const steps=Math.min(128,Math.ceil(Math.max(1,Math.abs(u-x)*10/state.width,Math.abs(v-z)*22/state.wavePeriod)));
+      return Array.from({length:steps},(_,k)=>[x+(u-x)*k/steps,z+(v-z)*k/steps]);
+    });
+  }
+  function shape(c,state,surface,inverted){
+    const influence=c.f||0;
+    const depth=state.depth*(state.rules.depth?1-state.depthGain+state.depthGain*influence:1);
+    const opening=Math.min(.65,state.opening*(state.rules.opening?1-state.openingGain*influence:1));
+    const [cx,cz]=c.p,base=surface(cx,cz),sign=inverted?1:-1;
+    const height=state.rules.wave?surface:()=>base;
+    const rim=sample(c.poly,state);
+    const outer=rim.map(([x,z])=>[x,height(x,z),z]);
+    const inner=rim.map(([u,v])=>{
+      const x=cx+(u-cx)*opening,z=cz+(v-cz)*opening;
+      return [x,height(x,z)+sign*depth,z];
+    });
+    const center=[cx,base+sign*depth,cz];
+    const caps=state.rules.wave?inner.map((a,i)=>[center,a,inner[(i+1)%inner.length]]):[inner];
+    return {outer,inner,caps,depth};
+  }
+  function frameTop(cell,surface,state){
     const radius=Math.max(...cell.poly.map(p=>Math.hypot(p[0]-cell.p[0],p[1]-cell.p[1])));
     const factor=1+.00015/radius;
     const hole=cell.poly.map(p=>[cell.p[0]+(p[0]-cell.p[0])*factor,cell.p[1]+(p[1]-cell.p[1])*factor]);
-    const top=ring(cell.tile,hole,cell.p).map(q=>q.map((p,i)=>[p[0],(i<2?surface(...p):surface(...cell.p))-.003,p[1]]));
-    const faces=top.concat(top.map(q=>q.map(([x,y,z])=>[x,y-thickness,z]).reverse()));
-    hole.forEach((a,i)=>{
-      const b=hole[(i+1)%hole.length],y=surface(...cell.p)-.003;
-      faces.push([[a[0],y,a[1]],[b[0],y,b[1]],[b[0],y-thickness,b[1]],[a[0],y-thickness,a[1]]]);
-    });
+    return ring(sample(cell.tile,state),sample(hole,state),cell.p).map(q=>q.map(([x,z])=>[x,surface(x,z)-.003,z]));
+  }
+  function frame(cell,surface,thickness=.0015,state){
+    const top=frameTop(cell,surface,state);
+    const lower=([x,y,z])=>[x,y-thickness,z];
+    const faces=top.concat(top.map(q=>q.map(lower).reverse()));
+    for(const [a,b,c,d] of top)faces.push([d,c,lower(c),lower(d)],[b,a,lower(a),lower(b)]);
     return faces;
   }
   function tiled(width,length,count,sides){
@@ -147,6 +174,6 @@
     }
     return tiles;
   }
-  root.CellLayout={prepare,area,center,inset,regularInside,ring,frame,tiled,adaptive};
+  root.CellLayout={shape,frameTop,prepare,area,center,inset,regularInside,ring,frame,tiled,adaptive};
   if(typeof module!=='undefined')module.exports=root.CellLayout;
 })(globalThis);
