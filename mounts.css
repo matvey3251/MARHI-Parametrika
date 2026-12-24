@@ -26,3 +26,5 @@
 .stage[data-mount-view] .mount-point[title*="плите"]:after{background:#d97525;width:10px;height:10px}
 .stage[data-mount-view] .room-view-actions button:last-child{display:none}
 @media(max-width:760px){.mount-navigator{margin-bottom:10px;padding-bottom:10px}.mount-detail{min-height:27px}.mount-navigator p{margin:3px 0 8px}.mount-navigator .mount-caption{margin-bottom:7px}}
+
+.stage[data-mount-view] .legend{display:none}

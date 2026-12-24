@@ -82,7 +82,11 @@
     if(rail)hi[1]=Math.min(h-.165,3.755);
    }
    const c=box(key,lo,hi,key);
-   if(key==='joint')label('Зазор 25 мм',c,'r',true);
+   if(key==='joint'){
+    // Anchor the callout on the facing surface of the hatched zone.
+    const u=Math.sin(yaw),v=Math.cos(yaw),k=.055/Math.max(Math.abs(u),Math.abs(v));
+    label('Зазор 25 мм',add(c,[u*k,0,v*k]),'r',true);
+   }
    if(key==='beam')label('Балка',add(c,[-.17,0,0]),'l');
    if(key==='head'&&top)label('Пластина',c,'r');
    if(key==='rod')label('Тяга',c,'l');
@@ -181,7 +185,7 @@
  function reset(){
   const a=nodes[id],dx=a.lower[0]-a.upper[0],dz=a.lower[2]-a.upper[2];
   yaw=part==='full'?(Math.atan2(-dz,dx)+(id%2?-.4:.4)):part==='edge'?(id%2?-.77:.77):-.64;
-  pitch=part==='top'?-.31:part==='full'?.28:part==='edge'?.47:.36;
+  pitch=part==='top'?-.19:part==='full'?.16:part==='edge'?.47:.36;
   zoom=1;paint();
  }
  function update(){
