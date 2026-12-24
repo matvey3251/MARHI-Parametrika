@@ -84,34 +84,47 @@ function installSlingLayout(host,ops){
  function select(id){
   index=scale(id,0,Math.max(0,points.length-1));last='';draw();ops.after?.();
  }
+ function column(right,v,interior){
+  const a=Corridor.layout(d.r,d.route),left=S.at(d.corners,0,v)[0],width=S.at(d.corners,1,v)[0]-left;
+  if(!interior||Math.abs(width)<.001)return +right;
+  const u=right?Math.max(.78,(a.hi+.01-left)/width):Math.min(.22,(a.lo-.01-left)/width);
+  return Math.min(u,1-u)*Math.abs(width)<.065?+right:u;
+ }
+ function free(list,rises=[]){
+  const test={...state,kit:K.clean({...state.kit,points:list,auto:false,vertical:true,rises})};
+  return !FormaAuto.clash(S.snapshot(test),FormaAuto.sample(state).lamps);
+ }
  function reorder(n,interior){
-  const was=current(),list=[],add=(u,v)=>list.push([u,v,was[list.length]?.[2]??state.kit.type]);
-  const margin=Math.min(.09,.2/state.length);
-  if(n===1)add(interior?.5:0,.5);
-  else if(interior){
-   const rows=Math.ceil(n/(n>=6?3:2)),n0=Math.floor(n/rows);
-   for(let j=0;j<rows;j++){
-    const m=n0+Number(j<n%rows);
-    for(let i=0;i<m;i++)add((i+.5)/m,(j+.5)/rows);
+  const was=current(),margin=Math.min(.09,.2/state.length);
+  let result;
+  // Split points between the clear strips. Odd counts get a staggered row
+  // on one side, never a support on the central lighting axis.
+  for(const phase of [0,.02,-.02,.04,-.04,.065,-.065]){
+   const list=[];
+   for(const right of [false,true]){
+    const count=right?Math.floor(n/2):Math.ceil(n/2);
+    for(let i=0;i<count;i++){
+     const v=scale((count===1?.5:interior?(i+.5)/count:margin+(1-2*margin)*i/(count-1))+phase,.022,.978);
+     list.push([column(right,v,interior),v]);
+    }
    }
-  }else{
-   const half=Math.floor(n/2);
-   if(n===3){add(0,margin);add(1,margin);add(.5,1);}
-   else{
-    for(let i=0;i<half;i++)for(const u of [0,1])add(u,half===1?.5:margin+(1-2*margin)*i/(half-1));
-    if(n%2)add(.5,1);
-   }
+   list.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+   list.forEach((p,i)=>p.push(was[i]?.[2]??state.kit.type));
+   result??=list;
+   if(free(list)){result=list;break;}
   }
-  index=Math.min(index,n-1);commit(list,{rises:[]});
+  index=Math.min(index,n-1);commit(result,{rises:[]});
  }
  function addPoint(){
   const list=current();if(list.length>=S.MAX)return;
   if(state.kit.auto)return automatic(list.length+1);
   const candidates=[];
-  for(const u of [.5,0,1,.25,.75])for(const v of [.5,.25,.75,.1,.9,.375,.625])candidates.push([u,v]);
+  for(const v of [...list.map(p=>p[1]),.5,.25,.75,.1,.9,.375,.625])for(const side of [false,true])for(const inner of [true,false])
+   candidates.push([column(side,v,inner),v,state.kit.type]);
   const dist=p=>Math.min(...list.map(q=>Math.hypot((q[0]-p[0])*state.width,(q[1]-p[1])*state.length)));
-  const next=candidates.sort((a,b)=>dist(b)-dist(a))[0];
-  index=list.length;list.push([...next,state.kit.type]);commit(list);
+  const next=candidates.sort((a,b)=>dist(b)-dist(a)).find(p=>free([...list,p],state.kit.rises));
+  if(!next)return fail('Нет свободной позиции. Попробуйте авторасстановку.');
+  index=list.length;list.push(next);commit(list);
  }
  function removePoint(){const list=current();if(list.length<=3)return;const rises=state.kit.rises.slice();rises.splice(index,1);list.splice(index,1);index=Math.min(index,list.length-1);commit(list,{rises,auto:state.kit.auto});}
  plus.onclick=addPoint;minus.onclick=removePoint;
