@@ -22,7 +22,8 @@
    zoom=where;editor.refresh();
    const a=n[where],v=n[where==='lower'?'upper':'lower'],len=where==='lower'&&n.type===1?.27:.16;
    camera.target=a.map((x,j)=>x+(v[j]-x)*len*.31/Math.max(.001,n.length));
-   camera.yaw=n.cross?-.55:.45;
+   const [u,v0]=S.layout(state)[n.id];
+   camera.yaw=n.cross?(v0===1?Math.PI-.55:-.55):(u===1?-.7:.7);
    camera.pitch=where==='lower'?.29:-.27;
    camera.distance=camera.focal(H)*(len+.09)/Math.max(90,Math.min(W*.8,H-105));
    draw();

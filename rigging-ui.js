@@ -7,9 +7,9 @@ function installSlingLayout(host,ops){
  '<div class="sl-mini">Перетащите точку или нажмите на плане, чтобы переставить выбранную.</div>'+
  '<div class="sl-edit"><select aria-label="Выбранный подвес"></select><label>Ширина, %<input type="number" min="0" max="100" step="0.1"></label><label>Длина, %<input type="number" min="0" max="100" step="0.1"></label></div>'+
  '<div class="sl-coords"></div><label class="sl-vertical"><input type="checkbox">Вертикальные тросы</label>'+
- '<div class="sl-focus"><button type="button">Приблизить узел</button><button type="button">Вся модель</button></div>';
+ '<div class="sl-clear" hidden><span></span><button type="button" class="sl-copy" hidden></button></div><div class="sl-focus"><button type="button">Приблизить узел</button><button type="button">Вся модель</button></div>';
  const query=s=>host.querySelector(s),map=query('svg'),choice=query('select'),[count,U,V,vertical]=host.querySelectorAll('input');
- const [minus,plus,edge,grid,reset,closeup,all]=host.querySelectorAll('button');
+ const [minus,plus,edge,grid,reset,correct,closeup,all]=host.querySelectorAll('button');
  const tint=['#265eaa','#bd621c','#087c78'];
  let index=0,d,points=[],last='',drag=null;
  const scale=(value,min,max)=>Math.min(max,Math.max(min,value));
@@ -53,7 +53,7 @@ function installSlingLayout(host,ops){
  plus.onclick=addPoint;minus.onclick=removePoint;
  count.onchange=()=>{const n=scale(Math.round(count.valueAsNumber)||points.length,1,S.MAX);count.value=n;if(n!==points.length)reorder(n,false);};
  edge.onclick=()=>reorder(points.length,false);grid.onclick=()=>reorder(points.length,true);
- reset.onclick=()=>{index=0;commit(null,{vertical:false});};
+ reset.onclick=()=>{index=0;commit(null,{vertical:!!d.recess});};
  choice.onchange=()=>select(+choice.value);
  vertical.onchange=()=>commit(current(),{vertical:vertical.checked});
  closeup.onclick=()=>ops.zoom(index);all.onclick=()=>ops.fit();
@@ -105,6 +105,15 @@ function installSlingLayout(host,ops){
   d=data;points=current();index=scale(index,0,points.length-1);
   const signature=S.encode(d)+index+JSON.stringify(points);
   if(last===signature)return;last=signature;
+  const list=S.nodes(d),issue=S.check(d),conflict=d.recess&&list.some(n=>!n.inner&&n.angle>.1);
+  const raise=Math.max(...list.map(n=>Math.max(0,Math.sqrt(Math.max(0,(n.type===1?.36:.265)**2-n.offset**2))-n.rise)));
+  const newDrop=Math.ceil((state.drop+raise+.015)*100)/100;
+  const warning=query('.sl-clear');
+  warning.hidden=!issue&&!conflict;warning.style.cssText='color:#8e480e;background:#fff0dd;padding:8px 10px;border-radius:6px;margin-bottom:8px;font-size:12px';
+  warning.querySelector('span').textContent=issue||(conflict?'Возможны пересечения наклонных тросов с гранями ниш. Проверьте зазор.':'');
+  correct.hidden=!(raise>0&&newDrop<=1.1||conflict);
+  correct.textContent=raise>0&&newDrop<=1.1?'Увеличить перепад до '+f(newDrop*1000,0)+' мм':'Расположить вертикально';
+  correct.onclick=()=>{if(raise>0&&newDrop<=1.1){api.setState({drop:newDrop});ops.after?.();}else commit(current(),{vertical:true});};
   count.value=points.length;minus.disabled=points.length<=1;plus.disabled=points.length>=S.MAX;
   const [u,v,type]=points[index];
   choice.innerHTML=points.map((p,i)=>'<option value="'+i+'">T'+(i+1)+'</option>').join('');

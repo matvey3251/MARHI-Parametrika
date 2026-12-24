@@ -79,7 +79,7 @@
   return{ok:true,state:next,actual:after.map((v,j)=>v-before[j])};
  }
  function valid(s){if(resolver&&s.edit?.strict!==false)return resolver(s).report.valid;const step=.015;for(let i=0;i<=12;i++)for(let j=0;j<=24;j++){const p=[(i/12-.5)*s.width,3.5-s.drop,(j/24-.5)*s.length],a=warp(p,s),b=warp([p[0]+step,p[1],p[2]],s),c=warp([p[0],p[1],p[2]+step],s);if((b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0])<step*step*.2||a[1]>3.42)return false;}return true;}
- function cables(s){if(root.Suspension?.validPoints(s.kit?.points))return root.Suspension.custom(s);const out=[],w=s.width/2,l=s.length/2,y=3.5-s.drop,span=support(s).span/2;
+ function cables(s){if(root.Suspension&&(root.Suspension.validPoints(s.kit?.points)||s.kit?.vertical))return root.Suspension.custom(s);const out=[],w=s.width/2,l=s.length/2,y=3.5-s.drop,span=support(s).span/2;
   for(const [row,z]of [-l+.2,0,l-.2].entries())for(const x of [-w,w]){let lowerZ=z;if(row===1){const a=freeWarp([x,y,-l],s)[2],b=freeWarp([x,y,l],s)[2],t=Math.max(0,Math.min(1,-a/(b-a||1)));lowerZ=-l+2*l*t;}out.push({upper:[Math.sign(x)*.18,3.5,[-span+.2,0,span-.2][row]],lower:[x,y,lowerZ]});}return out;
  }
  function rails(s){const faces=[],l=support(s).span/2;function box(x0,y0,z0,x1,y1,z1){const p=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];for(const ids of [[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]])faces.push({v:ids.map(i=>p[i]),kind:3});}for(const x of [-.18,.18])for(let z=-l-.2;z<l+.2;z+=.2)box(x-.025,3.5,z,x+.025,3.55,Math.min(z+.2,l+.2));for(const z of [-l+.2,0,l-.2])box(-.25,3.5,z-.025,.25,3.55,z+.025);return faces;}

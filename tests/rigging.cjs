@@ -22,6 +22,7 @@ for(const name of ['ceiling-original.html','ceiling-recesses-down.html']){
  }
  for(const material of ['pla','paper'])for(const type of [0,1,2]){
    api.setKit({...state.kit,type,material,color:'#553322'});
+   const d=S.snapshot(state,name.includes('recesses'));
    d.take=K.take(groups,state.kit,state.frameThickness);
    const v=K.run(d,groups),diags=K.diagrams(v);
    const bill=K.bill(v,products);

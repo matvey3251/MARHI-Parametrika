@@ -15,7 +15,7 @@
  const base='ceiling-'+(data.recess?'recesses-down':'original')+'.html#mounts';
  $('back').href=base;
  $('model').textContent=(data.recess?'Ниши':'Выступы')+'  /  '+(location.hash?'Из проекта':'Базовая модель');
- const L=(i,v=part)=>S.href(i,data,v).replace('#',exploded?'&spread=1#':'#');
+ const L=(i,v=part)=>S.href(i,data,v).replace('#',exploded?'&spread=1&rev=slings2#':'&rev=slings2#');
  K.options.forEach((o,i)=>{
   const button=document.createElement('button');button.textContent=o.short;button.title=o.name;
   button.onclick=()=>{if(data.points){data.points[id][2]=i;nodes[id].type=i;}else kit.type=i;part='hardware';update();};
@@ -111,7 +111,7 @@
    if(key==='foot'&&rail)label('Пластина',c,'r');
   }
   const along=sub(n.lower,n.upper);
-  if((full||rail)&&data.points){box('rail',[x-.025,3.5,z-.115],[x+.025,3.55,z+.115],'beam');label('Профиль',shift([x,3.525,z+.09],'rail'),'r');}
+  if((full||rail)&&!S.standard(data)){box('rail',[x-.025,3.5,z-.115],[x+.025,3.55,z+.115],'beam');label('Профиль',shift([x,3.525,z+.09],'rail'),'r');}
   else if(full||rail){
    const z0=Math.max(-data.span/2-.2,z-.21),z1=Math.min(data.span/2+.2,z+.21);
    const lo=x-.22,hi=x+.22;

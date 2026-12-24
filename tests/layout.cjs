@@ -29,6 +29,11 @@ for(let count=1;count<=12;count++){
  if(count%3===0){assert(model.base.valid);assert.equal(model.sol.rows.length,count);assert.ok(Math.abs(model.sol.rows.reduce((a,v)=>a+v.v,0)-model.base.weight)<1e-6);}
  if(count>=2)assert(model.perimeter>19.6);
 }
+const vertical={...state,kit:K.clean({vertical:true})};
+const v=S.snapshot(vertical,true);
+assert(S.nodes(v).every(n=>n.angle===0));assert(!S.standard(v));
+assert(S.standard(S.snapshot({...state,kit:{points:S.layout(state)}})));
+assert(E.cables(vertical).every(c=>c.upper[0]===c.lower[0]&&c.upper[2]===c.lower[2]));
 const p=[[0,0,1],[1,.5,2],[.5,.25,0],[.25,.25,1]];
 const d=S.snapshot({...state,kit:K.clean({points:p})});
 assert.equal(S.braces(d).length,3);assert(S.struts(d).length>0);

@@ -34,7 +34,7 @@
  function snapshot(s,recess=false){
   const r=R.clean(s.room),span=E.support(s).span;
   const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>E.warp([x*s.width/2,3.5-s.drop,z*s.length/2],s));
-  if(!validPoints(s.kit?.points))return {r,span,recess,corners,ends:E.cables(s).map(c=>E.warp(c.lower,s))};
+  if(!validPoints(s.kit?.points)&&!s.kit?.vertical)return {r,span,recess,corners,ends:E.cables(s).map(c=>E.warp(c.lower,s))};
   const points=layout(s),vertical=!!s.kit.vertical;
   let lift=0;
   if(points.some(inside)){
@@ -64,8 +64,11 @@
    return {id,row,type,top,upper,lower,offset,rise,length,angle,inner,axis,cross,outside:Math.abs(z)+.055>r.length/2||Math.abs(x)+.055>r.width/2};
   });
  }
+ function standard(d){
+  return !d.points||d.points.length===6&&!d.vertical&&nodes(d).every(({upper:[x,,z]},i)=>Math.abs(x-(i%2?.18:-.18))<1e-6&&Math.abs(z-[-d.span/2+.2,0,d.span/2-.2][i>>1])<1e-6);
+ }
  function parts(d){
-  if(!d.points)return R.supportParts(d.r,d.span);
+  if(standard(d))return R.supportParts(d.r,d.span);
   const out=[],stations=new Set(),h=d.r.height;
   for(const {id,row,upper:[x,,z]} of nodes(d)){
    const add=(key,X,y0,y1,dx,dz,color)=>out.push({key,id:key==='beam'?null:id,row,lo:[X-dx,y0,z-dz],hi:[X+dx,y1,z+dz],color});
@@ -147,6 +150,6 @@
     }[key]||['#415d84','#6c89ab','#8faac8'])[i>>1]
   }));
  }
- root.Suspension={MAX,struts,layout,validPoints,parts,custom,inside,at,braces,check,snapshot,nodes,encode,decode,href,box,fixed};
+ root.Suspension={MAX,standard,struts,layout,validPoints,parts,custom,inside,at,braces,check,snapshot,nodes,encode,decode,href,box,fixed};
  if(typeof module!=='undefined')module.exports=root.Suspension;
 })(globalThis);
