@@ -10,9 +10,9 @@
  const clamp=(n,min,max,base)=>Number.isFinite(n)?Math.min(max,Math.max(min,n)):base;
  function clean(v={}){
   v=v||{};
-  return {auto:v.auto===true||(v.auto!==false&&!S.validPoints(v.points)),rises:Array.from({length:v.points?.length<=S.MAX?v.points.length:0},(_,i)=>clamp(v.rises?.[i],0,.9,0)),
+  return {route:root.Corridor?.clean(v.route),auto:v.auto===true||(v.auto!==false&&!S.validPoints(v.points)),rises:Array.from({length:v.points?.length<=S.MAX?v.points.length:0},(_,i)=>clamp(v.rises?.[i],0,.9,0)),
    transPLA:clamp(v.transPLA,0,100,27),transPaper:clamp(v.transPaper,0,100,54),
-   points:S.validPoints(v.points)?v.points.map(a=>a.slice()):null,vertical:v.vertical===true,material:v.material==='paper'?'paper':'pla',color:typeof v.color==='string'&&/^#[a-f0-9]{6}$/i.test(v.color)?v.color:'#f4f3ef',
+   points:S.validPoints(v.points)?v.points.map(a=>a.slice()):null,vertical:!!root.Corridor||v.vertical===true,material:v.material==='paper'?'paper':'pla',color:typeof v.color==='string'&&/^#[a-f0-9]{6}$/i.test(v.color)?v.color:'#f4f3ef',
    type:[0,1,2].includes(v.type)?v.type:0,wall:clamp(v.wall,.1,8,1.2),density:clamp(v.density,500,2500,1240),
    gsm:clamp(v.gsm,40,1200,200),tube:clamp(v.tube,.5,6,2),lamp:clamp(v.lamp,0,5000,0),extra:clamp(v.extra,0,500,0),
    limit:clamp(v.limit,0,50000,0),uniform:v.uniform===true,wire:clamp(v.wire,0,500,60),
@@ -96,7 +96,8 @@
   const {k,cable,perimeter,areas:t,totals}=model;
   const m=1+clamp(waste,0,100,10)/100;
   const n=model.nodes.length,count=i=>model.nodes.filter(p=>p.type===i).length;
-  const counts={pad:2*n,bolt2:4*n,short:4*n,washer:8*n,nut:8*n,rope:cable*m,thimble:2*n,crimp:2*n,eye:n+count(0),turn:count(1),link:count(2),alum:perimeter*m,pla:((k.material==='pla'?totals.skin:0)+totals.grid)*m,pap2:k.material==='paper'?Math.ceil(t.a[0]*m/(.297*.420)):0};
+  const direct=model.nodes[0]?.direct,ends=direct?n:2*n;
+  const counts={pad:ends,bolt2:direct?0:4*n,short:4*n,washer:4*ends,nut:4*ends,rope:cable*m,thimble:2*n,crimp:2*n,eye:n+count(0),turn:count(1),link:count(2),alum:perimeter*m,pla:((k.material==='pla'?totals.skin:0)+totals.grid)*m,pap2:k.material==='paper'?Math.ceil(t.a[0]*m/(.297*.420)):0};
   const rows=[];
   for(const [key,qty] of Object.entries(counts))if(qty>0){
    const p=products[key],packs=Math.ceil(qty/p.pack-1e-9),price=clamp(custom[key],0,1e8,p.price);
@@ -123,8 +124,9 @@
  }
  // Default 220-cell example. Aggregates reproduced from the page generator in tests/rigging.cjs.
  function example(){
-  const d=S.snapshot({width:1.8,length:8,drop:.55});
-  d.take={k:clean(),a:[37.05425973,-.00049786,2.8461211,-.01016753],b:[0,0,0,0],l:[0,0,0,0],mm:1.5};
+  const k=clean(root.Corridor?{auto:false,points:[.16,.5,.84].flatMap(v=>[[.14,v,0],[.86,v,0]])}:{});
+  const d=S.snapshot({width:1.8,length:8,drop:.55,kit:root.Corridor?k:undefined});
+  d.take={k,a:[37.05425973,-.00049786,2.8461211,-.01016753],b:[0,0,0,0],l:[0,0,0,0],mm:1.5};
   return d;
  }
  // The adjacent tubes share the same mitred section, even after a skew edit.

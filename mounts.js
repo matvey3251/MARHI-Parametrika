@@ -9,7 +9,7 @@
   host.before(wrap);
   const overlay=document.createElement('div');overlay.className='mount-overlay';stage.append(overlay);
   const inspector=document.createElement('div');inspector.className='sl-inspector';
-  inspector.innerHTML='<b></b><button type="button">У рамы</button><button type="button">У лотка</button><a>Схема 3D</a><button type="button">Вся модель</button>';
+  inspector.innerHTML='<b></b><button type="button">У рамы</button><button type="button">У перекрытия</button><a>Схема 3D</a><button type="button">Вся модель</button>';
   stage.append(inspector);inspector.hidden=true;
   const notice=document.createElement('button');notice.type='button';notice.className='sl-notice';
   notice.title='Проверить схему в разделе «Подвесы»';notice.onclick=()=>tab.click();stage.append(notice);
@@ -21,6 +21,7 @@
   function inspect(where){
    show();if(!saved)enter();
    const n=nodes[editor.index];if(!n||!saved)return;
+   if(where==='upper'&&n.blocked){toast('Узел в зоне трассы. Сместите подвес.');return;}
    zoom=where;editor.refresh();
    const a=n[where],v=n[where==='lower'?'upper':'lower'],len=where==='lower'&&n.type===1?.27:.16;
    camera.target=a.map((x,j)=>x+(v[j]-x)*len*.31/Math.max(.001,n.length));
@@ -39,6 +40,7 @@
   overlay.append(gizmo);stage.append(tools);
   tools.innerHTML='<div><b></b><span role="status"></span></div><div><button type="button" title="Пересчитать все точки">Авто</button><button type="button">Приблизить</button><a>Узел 3D</a><button type="button" aria-label="Закрыть перемещение">×</button></div>';
   const [reset,inspectButton,inspectLink,dismiss]=tools.lastElementChild.children;
+  const overhead=document.createElement('a');overhead.className='cr-link';overhead.textContent='Верхний узел';inspectLink.textContent='У рамы';dismiss.before(overhead);
   const feedback=tools.querySelector('span');
   const message=(v,error=false)=>{feedback.textContent=v;tools.classList.toggle('sl-error',error);};
   ops.message=reason=>message(reason,true);
@@ -70,6 +72,7 @@
    }
    tools.querySelector('b').textContent='T'+(n.id+1)+' · '+FormaKit.options[n.type].short;
    reset.setAttribute('aria-pressed',String(state.kit.auto));
+   overhead.href=S.href(n.id,data,'terminal');
    inspectLink.href=S.href(n.id,data,'hardware');
    if(!drag&&rig.issue)message(rig.issue,true);
    else if(!drag)message('Тяните за центр или за стрелку. '+(state.kit.auto?'После сдвига включится ручной режим.':'Ручное размещение.'));
@@ -154,7 +157,7 @@
    const tag=el('button','sl-tag','Выбрать подвес T'+(id+1));tag.textContent='T'+(id+1);tag.type='button';
    const pin=el('button','sl-pin','Передвинуть T'+(id+1)+' · выбрать и переместить');pin.type='button';
    const top=el('a','sl-end sl-slab','T'+(id+1)+' · у перекрытия');
-   const terminal=el('a','sl-end','T'+(id+1)+' · у лотка');
+   const terminal=el('a','sl-end','T'+(id+1)+' · верхняя пластина');
    const link=el('a','sl-end','T'+(id+1)+' · крепление рамы');
    const leader=el('i','sl-lead','');
    tag.onclick=()=>activate(id);
@@ -200,7 +203,7 @@
    for(const g of groups){
     const n=nodes[g.id],a=screen(n.lower),b=screen(n.upper),c=screen(n.top);
     const active=g.id===editor.index;g.pin.classList.toggle("sl-selected",active&&activePin);
-    for(const [el,p,on] of [[g.top,c,true],[g.terminal,b,true],[g.link,a,false],[g.pin,a,true]]){
+    for(const [el,p,on] of [[g.top,c,!n.blocked],[g.terminal,b,false],[g.link,a,false],[g.pin,a,true]]){
      el.hidden=!on||!inside(p);if(!el.hidden&&!(drag?.node===g.id&&el===g.pin))position(el,p);
     }
     g.tag.hidden=g.leader.hidden=!focused||!inside(a)||(active&&activePin);if(g.tag.hidden)continue;
@@ -231,7 +234,7 @@
   function fit(){
    if(W<2||H<2)return;
    const d=S.snapshot(state,inverted);
-   const pts=d.corners.concat(d.ends,...S.parts(d).flatMap(S.box).map(f=>f.v));
+   const pts=d.corners.concat(d.ends,S.nodes(d).map(n=>n.top),...S.parts(d).flatMap(S.box).map(f=>f.v));
    for(const f of faces)for(const p of f.v)pts.push(CeilingEdit.warp(p,state));
    const b=camera.basis(),dot=(p,v)=>p[0]*v[0]+p[1]*v[1]+p[2]*v[2];
    const axes=[b.right,b.up,b.forward];

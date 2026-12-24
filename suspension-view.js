@@ -6,7 +6,8 @@
  const data=location.hash?K.read(location.hash):def;
  const node=params.get('node')||'T1';
  if(!data||!/^T[1-9][0-9]?$/.test(node)||Number(node.slice(1))>data.ends.length){$('sheet').hidden=true;$('error').hidden=false;return;}
- const kit=data.take?.k||K.clean();
+ const kit=data.take?.k||K.clean(),direct=!!data.route;
+ if(direct){document.querySelector('[data-view=terminal]').textContent='У перекрытия · 3D';document.querySelector('[data-view=top]').textContent='Пластина';document.querySelector('[data-view=rail]').textContent='Трасса';}
  const nodes=S.nodes(data),r=data.r,figure=$('figure'),buttons=[...document.querySelectorAll('#views button')];
  const num=(n,d=1)=>Number(n.toFixed(d)).toLocaleString('ru-RU',{maximumFractionDigits:d,useGrouping:false}).replace('-','−');
  const mm=v=>num(v*1000),dim=v=>mm(v)+' мм';
@@ -15,7 +16,7 @@
  const base='ceiling-'+(data.recess?'recesses-down':'original')+'.html#mounts';
  $('back').href=base;
  $('model').textContent=(data.recess?'Ниши':'Выступы')+'  /  '+(location.hash?'Из проекта':'Базовая модель');
- const L=(i,v=part)=>S.href(i,data,v).replace('#',exploded?'&spread=1&rev=balance2#':'&rev=balance2#');
+ const L=(i,v=part)=>S.href(i,data,v).replace('#',exploded?'&spread=1&rev=corridor1#':'&rev=corridor1#');
  K.options.forEach((o,i)=>{
   const button=document.createElement('button');button.textContent=o.short;button.title=o.name;
   button.onclick=()=>{if(data.points){data.points[id][2]=i;nodes[id].type=i;}else kit.type=i;part='hardware';update();};
@@ -34,10 +35,24 @@
   const result=data.take?K.run(data):null,v=result?.sol?.rows[id],o=K.options[kit.type];
   [...$('variants').children].forEach((a,i)=>a.setAttribute('aria-pressed',String(i===kit.type)));
   $('effort').innerHTML=v?'<b>'+num(v.t,2)+' Н · '+t+'</b>V '+num(v.v,2)+' Н &nbsp; H '+num(v.h,2)+' Н · '+num(v.angle)+'°<br>Диапазон по статике '+num(v.tMin,2)+' — '+num(v.tMax,2)+' Н<br>'+(kit.material==='pla'?'PLA':'Бумага')+' · '+num(result.base.mass,2)+' кг · тросов '+nodes.length+'<em>'+(result.base.valid?'':('Условно, нужна боковая связь '+num(Math.hypot(...result.sol.reaction),3)+' Н. '))+'Прочность не подтверждена.</em>':result?result.base.reason:'Для расчёта откройте узел из модели потолка.';
+  if(direct&&v)$('effort').insertAdjacentHTML('beforeend','<em>Натяжение у рамы. Усилия в анкерах не определены.</em>');
   $('purchase').hidden=!data.take;
   $('purchase').href='estimate.html#'+S.href(id,data).split('#')[1];
   $('option').innerHTML='<b>Нижний узел · '+o.name+'</b><p>+ '+o.plus+'</p><p>− '+o.minus+'</p><a rel="noopener" href="'+o.source+'">Аналог конструкции ↗</a><p>Условная геометрия, угол в плоскости тяги. Посадки и отверстия нужно сверить. Смена варианта здесь влияет только на эту страницу и смету из неё.</p>';
-  const content={
+  const q=data.route,zone=direct?Corridor.layout(r,q):null;
+  const newViews=direct?{
+   terminal:['Независимый верхний узел','Обушок на опорной пластине и D-скоба с коушем. Пластина показана на поверхности основания. Крепёж условный, без изображения скрытой заделки. Лотки не принимают вес потолка.',
+    [['Пластина · эскиз','120 × 90 × 8 мм'],['Позиции крепежа','4 · условно'],['Тип анкера','Не определён'],['Основание','Требует обследования'],['Отметка пластины',dim(p.upper[1])]]],
+   top:['Примыкание к основанию','Видимая граница сверху обозначает плоскость перекрытия. Его материал, толщина, скрытые коммуникации и допустимость сверления по фотографии не установлены.',
+    [['Высота помещения',dim(height)],['Пластина · эскиз','120 × 90 × 8 мм'],['Крепление','По проекту'],['Положение',p.blocked?'Конфликт':p.upper[0]<q.offset?'Слева от трассы':'Справа от трассы']]],
+   full:['От перекрытия до рамы','Верхняя и нижняя точки расположены на одной вертикали. Указана осевая длина без припусков на заделку и без вычета длины узлов.',
+    [['Перепад от основания',dim(height-p.lower[1])],['Длина по оси',dim(p.length)],['Угол от вертикали',num(p.angle)+'°'],['Тип опоры','Независимая']]],
+   rail:['Лотки и светильник','Условный поперечный фрагмент существующей трассы по фотографии. Положение траверсы показано схематично. Ни один новый подвес не опирается на неё. Обмеры задаются в разделе «Подвесы».',
+    [['Лотки','2 × '+dim(q.tray)],['Промежуток',dim(q.gap)],['Низ светильника',dim(zone.low)],['Просвет до рамы и ячеек',dim(Corridor.clearance(data))],['Запас для доступа',dim(q.margin)],['Отвод от торца',q.branch?dim(q.branch):'Нет']]],
+   edge:['Ось на раме','Отметки учитывают высоту поперечин и подставок. Крепление на нижнем профиле показано в разделе «У рамы · 3D».',
+    [['Отметка узла',dim(p.lower[1])],['Длина по оси',dim(p.length)],['Подставка',dim(data.rises?.[id]||0)]]]
+  }:{};
+  const content=newViews[part]||{
    hardware:[o.name+' у рамы',''+(p.inner?'Подвес на внутренней поперечине. ':'')+'Усилие передаётся от петли троса на металлический обушок и несущую раму. Ячейки из бумаги или PLA не служат точками подвеса.',
     [['Трос с коушем','Ø4 мм'],['Пластина обушка','40 × 35 мм'],['Потайные винты','4 × М5 × 40'],['Шайбы и гайки','по 4 шт.'],['Профиль, мм','40 × 25 × '+num(kit.tube,2)],['Масса узла, оценка',num(kit.fittings[kit.type])+' г']]],
    terminal:['D-скоба под лотком','Общий верхний узел наклонного троса. Опрессованная петля через коуш и скобу соединена с обушком. Для крепления лотка к перекрытию нужен отдельный проект.',
@@ -54,8 +69,10 @@
   }[part];
   $('caption').textContent=content[0];$('description').textContent=content[1];
   $('values').innerHTML=content[2].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('');
-  $('xyz').innerHTML=[['Плита',p.top],['Лоток',p.upper],['Контур',p.lower]].map(([k,v])=>'<tr><th scope="row">'+k+'</th>'+[v[0],v[2],v[1]].map(n=>'<td>'+mm(n)+'</td>').join('')+'</tr>').join('');
+  $('xyz').innerHTML=[[direct?'Основание':'Плита',p.top],[direct?'Пластина':'Лоток',p.upper],['Рама',p.lower]].map(([k,v])=>'<tr><th scope="row">'+k+'</th>'+[v[0],v[2],v[1]].map(n=>'<td>'+mm(n)+'</td>').join('')+'</tr>').join('');
   $('warning').textContent=(p.outside?'Ось за границей плиты. Измените длину комнаты. ':'')+'Анкеры, усиление стенок трубы и защита от отвинчивания требуют проекта. Проверьте натяжение, вырыв, смятие, пожарную безопасность и возможный отказ одного подвеса. Монтаж по эскизу недопустим.';
+  if(direct&&p.blocked)$('description').textContent='Точка попала в зону коммуникаций. Показан только образец узла. Вернитесь в модель и сместите подвес.';
+  if(direct)$('warning').textContent=(S.check(data)?S.check(data)+' ':'')+'Геометрия лотков и верхнего крепления условна. Анкеры, основание, устойчивость и страховку должен проверить конструктор. Монтаж по эскизу недопустим.';
   slots.forEach((a,i)=>{a.href=L(i);a.setAttribute('aria-current',String(i===id));});
   buttons.forEach(b=>b.setAttribute('aria-pressed',String(part===b.dataset.view)));
   $('explode').hidden=part==='edge';
@@ -75,7 +92,7 @@
  function geometry(){
   const n=nodes[id],h=r.height,[x,,z]=n.top,boxes=[],labels=[],lines=[],rings=[],fit=[];
   const sep=exploded&&part!=='edge'?(part==='full'?.085:.055):0;
-  const shifts={slab:3,joint:2,beam:1,head:0,rod:-1,foot:-2,rail:-3,wire:-4};
+  const shifts={tray:0,side:0,rim:0,trim:0,strut:0,body:0,led:0,hanger:0,plate:0,fix:-1,eye:-2,slab:3,joint:2,beam:1,head:0,rod:-1,foot:-2,rail:-3,wire:-4};
   const shift=(point,key)=>add(point,[0,sep*shifts[key],0]);
   const label=(title,p,side='l',hot=false)=>labels.push({title,p,side,hot});
   function box(key,lo,hi,palette){
@@ -83,6 +100,48 @@
    boxes.push(b);fit.push(...b.faces.flatMap(f=>f.v));return mid(b.lo,b.hi);
   }
   function line(a,b,style){lines.push({a,b,style});fit.push(a,b);}
+  if(direct&&part!=='edge'){
+   const context=part==='rail',full=part==='full',top=part==='top';
+   const q=data.route,a=Corridor.layout(r,q);
+   if(context){
+    const l=Math.min(a.x-a.half-.12,x-.14),u=Math.max(a.x+a.half+.12,x+.14);
+    box('slab',[l,h,z-.14],[u,h+.063,z+.14],'slab');
+    const parts=Corridor.boxes(r,q),station=parts.find(b=>b.key==='strut');
+    const center=(station.lo[2]+station.hi[2])/2;
+    palettes.led=Array(6).fill('#fff3bc');
+    for(const b of parts){
+     if(b.key==='side')continue;
+     const lo=b.lo.slice(),hi=b.hi.slice();
+     lo[2]=z+Math.max(-.12,lo[2]-center);hi[2]=z+Math.min(.12,hi[2]-center);
+     if(hi[2]>lo[2])box(b.key,lo,hi,b.key==='led'?'led':b.key==='strut'||b.key==='body'?'rod':'metal');
+    }
+    label('Лотки × 2',[a.x-a.half+.04,a.low+.1,z+.11],'l');
+    label('Светильник',[a.x,a.low,z+.115],'l',true);
+    label('Траверса',[a.x+a.half,a.low+.075,z],'r');
+   }else{
+    const extent=full?.18:.112;
+    box('slab',[x-extent,h,z-.085],[x+extent,h+(full?.064:.024),z+.085],'slab');
+    label('Основание',[x-.07,h,z+.078],'l');
+   }
+   if(!n.blocked){
+    box('plate',[x-.06,h-.008,z-.045],[x+.06,h,z+.045],'beam');
+    label('Пластина',[x+.053,h-.006,z+.044],'r',true);
+    for(const i of [-.04,.04])for(const j of [-.026,.026])box('fix',[x+i-.008,h-.020,z+j-.008],[x+i+.008,h-.008,z+j+.008],'rod');
+    if(top)label('Крепёж · эскиз',shift([x-.04,h-.017,z+.026],'fix'),'l',true);
+    const eye=shift([x,h-.032,z],'eye');
+    for(const i of [-.01,.01])box('eye',[x+i-.003,h-.029,z-.003],[x+i+.003,h-.008,z+.003],'rod');
+    box('eye',[x-.013,h-.033,z-.003],[x+.013,h-.027,z+.003],'rod');
+    if(top)label('Обушок',eye,'r');
+    if(!top){
+     const b=shift(n.lower,'wire');
+     line(eye,b,'rope');rings.push(b);label('Подвес T'+(id+1),mid(eye,b),x<a.x?'l':'r',true);
+     line(add(b,[-.073,0,0]),add(b,[.073,0,0]),'edge');
+     label('Рама',b,x<a.x?'r':'l');
+    }
+    if(sep)lines.push({a:shift(n.top,'slab'),b:eye,style:'axis'});
+   }else label('Зона трассы',n.top,'r',true);
+   return {boxes,labels,lines,rings,fit};
+  }
   const parts=S.parts(data).filter(b=>b.key!=='rail'&&(b.id===id||(b.key==='beam'&&Math.abs((b.lo[2]+b.hi[2])/2-z)<.00001)));
   const top=part==='top',rail=part==='rail',full=part==='full',edge=part==='edge';
   if(top||full){
@@ -214,6 +273,7 @@
   yaw=part==='full'?(Math.atan2(-dz,dx)+(id%2?-.4:.4)):part==='edge'?(id%2?-.77:.77):-.64;
   pitch=part==='top'?-.19:part==='full'?.16:part==='edge'?.47:.36;
   if(part==='hardware'||part==='terminal'){yaw=(id%2?-1:1)*.52;pitch=part==='hardware'?.28:-.24;}
+  if(direct&&['full','rail','top'].includes(part)){yaw=part==='rail'?-.24:-.55;pitch=part==='rail'?-.13:-.39;}
   zoom=1;paint();
  }
  function update(){

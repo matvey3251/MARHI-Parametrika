@@ -13,6 +13,52 @@ function installSlingLayout(host,ops){
  query('.sl-step').insertAdjacentHTML('beforebegin','<div class="sl-auto"><button type="button" aria-pressed="false">Авторасстановка</button><span></span></div><div class="sl-summary" role="status"></div>');
  query('.sl-coords').insertAdjacentHTML('afterend','<label class="sl-height">Подъём узла Z, мм<input min="0" max="900" type="number" step="1" aria-label="Подъём узла Z, мм"></label>');
  const auto=query('.sl-auto button'),Z=query('.sl-height input');
+ const route=document.createElement('section');route.className='cr-route';
+ route.innerHTML='<div class="cr-title"><b>Перекрытие коридора</b><span>Эскиз</span></div>'+
+ '<p>Подвесы идут к основанию с двух сторон трассы. Лотки, траверсы и светильники не нагружаются.</p>'+
+ '<div class="cr-section"></div><div class="cr-clear"></div><button class="cr-toggle" type="button" aria-pressed="true" title="Влияет только на видимость">Скрыть трассу в 3D</button>'+
+ '<details><summary>Обмеры трассы, мм</summary><p>Размеры условные. Низ светильника отсчитывается от потолка. Отвод направлен вправо, 0 отключает его.</p>'+
+ Corridor.fields.map(([key,label,lo,hi])=>'<label>'+label+'<input type="number" step="1" min="'+lo+'" max="'+hi+'" data-route="'+key+'"></label>').join('')+
+ '<small>Запас для доступа задан для эскиза. Нужна проверка на месте. Для ламп ячеек в зоне трассы крепления и проводка не показаны.</small></details>'+
+ '<a class="cr-top"></a>';
+ host.prepend(route);
+ const toggle=query('.cr-toggle');
+ toggle.onclick=()=>{
+  const hide=toggle.getAttribute('aria-pressed')==='true';
+  toggle.setAttribute('aria-pressed',String(!hide));
+  toggle.textContent=hide?'Показать трассу в 3D':'Скрыть трассу в 3D';
+  RoomRenderer.hideRoute=hide;draw();
+ };
+ route.onchange=e=>{
+  const field=e.target.dataset.route;if(!field)return;
+  if(e.target.validity.valid&&Number.isFinite(e.target.valueAsNumber))api.setKit({...state.kit,route:{...state.kit.route,[field]:e.target.valueAsNumber/1000}});
+  else e.target.value=Math.round(state.kit.route[field]*1000);
+ };
+ vertical.closest('label').hidden=true;
+ function section(){
+  const q=d.route,a=Corridor.layout(d.r,q),c=d.corners,ns=S.nodes(d);
+  const x0=Math.min(a.lo,...c.map(p=>p[0]))-.17,x1=Math.max(a.hi,...c.map(p=>p[0]))+.17;
+  const X=x=>9+282*(x-x0)/(x1-x0),y=18+Math.min(49,58*q.down/(d.r.height-Math.max(...c.map(p=>p[1]))||1));
+  const rect=(l,r,b,h,col)=>'<rect x="'+X(l)+'" y="'+b+'" width="'+Math.max(.5,X(r)-X(l))+'" height="'+h+'" rx="1" fill="'+col+'"/>';
+  let fig='<svg viewBox="0 0 300 101" role="img" aria-label="Поперечный разрез. Подвесы по бокам от лотков">'+
+   rect(a.lo,a.hi,11,y+2,'#d58a2625')+rect(x0,x1,4,8,'#8a9bad');
+  for(const s of [-1,1]){
+   const b=a.x+s*q.gap/2,t=a.x+s*a.half;
+   fig+=rect(Math.min(b,t),Math.max(b,t),y-13,11,'#677f98');
+  }
+  fig+=rect(a.x-a.half-.035,a.x+a.half+.035,y-2,3,'#334d6b')+rect(a.x-.031,a.x+.031,y+1,7,'#ffb648');
+  const left=Math.min(...c.map(p=>p[0])),right=Math.max(...c.map(p=>p[0]));
+  fig+=rect(left,right,84,5,'#527087');
+  for(const n of ns.slice().sort((u,v)=>(u.id===index)-(v.id===index))){
+   const x=n.upper[0],col=n.blocked?'#c23929':n.id===index?'#d97529':'#2b65aa';
+   fig+=rect(x-.06,x+.06,12,4,col)+rect(x-.005,x+.005,15,70,col)+'<circle cx="'+X(x)+'" cy="85" r="3.7" fill="'+col+'"/>';
+  }
+  query('.cr-section').innerHTML=fig+'</svg>';
+  const gap=Corridor.clearance(d);
+  query('.cr-clear').textContent='Лотки 2 × '+f(q.tray*1000,0)+' мм · Просвет под светом '+f(gap*1000,0)+' мм';
+  for(const input of route.querySelectorAll('input'))input.value=Math.round(q[input.dataset.route]*1000);
+  query('.cr-top').textContent='Верхний узел T'+(index+1)+' · 3D';
+ }
  const tint=['#265eaa','#bd621c','#087c78'];
  let index=0,d,points=[],last='',drag=null;
  const scale=(value,min,max)=>Math.min(max,Math.max(min,value));
@@ -107,6 +153,18 @@ function installSlingLayout(host,ops){
  function chart(list){
   const poly=plan(),at=p=>S.at(poly,p[0],p[1]);
   const body=['<polygon fill="var(--surface)" stroke="#819bb6" stroke-width="2.4" points="'+poly.map(a=>a.join(',')).join(' ')+'"/>'];
+  if(d.route){
+   const q=d.route,a=Corridor.layout(d.r,q),xs=d.corners.map(p=>p[0]),zs=d.corners.map(p=>p[2]);
+   const X=z=>24+252*(z-Math.min(...zs))/(Math.max(...zs)-Math.min(...zs)||1);
+   const Y=x=>23+71*(x-Math.min(...xs))/(Math.max(...xs)-Math.min(...xs)||1);
+   const strip=(x0,x1,z0,z1,color)=>{
+    const l=Math.max(24,X(z0)),r=Math.min(276,X(z1)),b=Math.max(23,Y(x0)),t=Math.min(94,Y(x1));
+    if(r>l&&t>b)body.push('<rect x="'+l+'" y="'+b+'" width="'+(r-l)+'" height="'+(t-b)+'" fill="'+color+'"/>');
+   };
+   strip(a.lo,a.hi,-50,50,'#e8ae5350');
+   strip(a.x-a.half,a.x-q.gap/2,-50,50,'#8196b075');strip(a.x+q.gap/2,a.x+a.half,-50,50,'#8196b075');
+   if(q.branch)strip(a.hi,50,a.z-a.side,a.z+a.side,'#e8ae5350');
+  }
   for(const p of list)if(S.inside(p))body.push('<path d="M'+at([0,p[1]]).join(' ')+' L'+at([1,p[1]]).join(' ')+'" stroke="#8fa9c5" stroke-width="3"/>');
   for(const id of [...list.keys()].sort((a,b)=>(a===index)-(b===index))){
    const p=list[id],xy=at(p),r=id===index?13:10;
@@ -130,6 +188,7 @@ function installSlingLayout(host,ops){
   d=data;points=current();index=scale(index,0,points.length-1);
   const signature=S.encode(d)+index+JSON.stringify([points,state.kit.auto,d.failure,d.tried,state.bulbs,state.selective]);
   if(last===signature)return;last=signature;
+  section();
   const list=S.nodes(d),issue=d.failure||FormaAuto.clash(d,FormaAuto.sample(state).lamps),conflict=d.recess&&list.some(n=>!n.inner&&n.angle>.1);
   const raise=Math.max(...list.map(n=>Math.max(0,Math.sqrt(Math.max(0,S.minimum(n.type)**2-n.offset**2))-n.rise)));
   const newDrop=Math.ceil((state.drop+raise+.015)*100)/100;
@@ -175,7 +234,7 @@ function installRigging(wrap,ops){
  '<details class="sl-colors"><summary>Материал и цвет</summary>'+pick+'</details><div class="kit-weight"></div><div class="kit-status" role="status"></div>'+
  '<details><summary>Нагрузки по точкам</summary><div class="kit-loads"></div></details>'+
  '<details><summary>Масса и параметры</summary><div class="kit-mass"></div><div class="kit-fields"></div></details>'+
- '<details><summary>Как устроен расчёт</summary><div class="kit-method"><p>Авторасстановка сравнивает сетки и ряды для выбранного количества вертикальных тросов. Для лучших вариантов уточняется положение отдельных рядов. Целевая функция учитывает максимальное расстояние в плане (0,54) и среднеквадратичное с учётом массы (0,46) в долях корня из площади на подвес. Добавляются относительное превышение пика натяжения над средним (0,48) и доля рамы в массе (0,14). Веса заданы для подбора эскиза. Проверяются равновесие, габариты наконечников и зазоры модели. Для заданного допуска сравниваются верхние границы натяжений до восьми лучших схем. Поиск дискретный. Жёсткость и прогиб не рассчитаны.</p><p>Перетаскивание включает ручной режим. X и Y задают положение на раме, Z добавляет локальную подставку длиной 160 мм с двумя стойками. Подъём от 50 мм либо 0. Геометрические зазоры приняты для эскиза.</p>Грани ячеек разбиты на треугольники. Вес приложен в центрах их площадей, включая скрытые для просмотра вставки. PLA считается как сплошной слой по нормали, бумага по граммажу. Это оценка без припусков, клея и поддержек. Толщина расчёта не меняет STL. Решётка ячеек, если включена, из PLA 1240 кг/м³.<p>По периметру принята полая труба 40 × 25 мм, алюминий 2700 кг/м³. Масса метра равна площади сечения, умноженной на плотность. Ячейки передают вес на раму. Трос не закреплён в бумаге или пластике. Вставки, обрешётку и стыки предстоит проверить отдельно.</p><p>Учитывается нижний узел и половина веса каждого троса. Массы фурнитуры и троса ориентировочные. По умолчанию светильники подвешены независимо. Укажите массу, если они опираются на кассету. Верхняя опора и вторая половина веса тросов в эту нагрузку не входят.</p><p>Жёсткая кассета, g = 9,80665 м/с². Суммы сил и моментов равны нулю, тросы работают только на растяжение. При нескольких решениях выбран минимум суммы квадратов натяжений. Диапазон каждой точки показан отдельно. Нужны данные о жёсткости и преднатяжении.</p><p>Внутренние точки опираются на поперечины со стойками над поверхностью. Их размеры учитываются в длине трубы. Высота определяется самой высокой гранью с дополнительным зазором. Ширину и длину задают в процентах между кромками. Проектные оси верхнего крепления перемещаются вместе с точками. Существующее перекрытие требует отдельной проверки.</p><p>Перед монтажом в общественном здании нужны обследование основания, расчёт верхней опоры, анкеров и стыков, проверка прогиба, устойчивости, возможного отказа троса и пожарных характеристик. По этому эскизу монтировать нельзя.</p><a rel="noopener" href="https://prusament.com/wp-content/uploads/2022/10/PLA_Prusament_TDS_2021_10_EN.pdf#page=2">Плотность PLA ↗</a> · <a rel="noopener" href="https://www.talurit.com/p/ferrules-fittings/t-ferrule-aluminium-turnback/">Опрессовка ↗</a> · <a rel="noopener" href="https://www.consultant.ru/document/cons_doc_LAW_78699/5b8bc18662bfe8fdffa8fbd3e5e97e42d81b2c73/">ФЗ-123, ст. 134 ↗</a></div></details>');
+ '<details><summary>Как устроен расчёт</summary><div class="kit-method"><p>Авторасстановка сравнивает сетки и ряды для выбранного количества вертикальных тросов. Для лучших вариантов уточняется положение отдельных рядов. Целевая функция учитывает максимальное расстояние в плане (0,54) и среднеквадратичное с учётом массы (0,46) в долях корня из площади на подвес. Добавляются относительное превышение пика натяжения над средним (0,48) и доля рамы в массе (0,14). Веса заданы для подбора эскиза. Проверяются равновесие, габариты наконечников и зазоры модели. Для заданного допуска сравниваются верхние границы натяжений до восьми лучших схем. Поиск дискретный. Жёсткость и прогиб не рассчитаны.</p><p>Перетаскивание включает ручной режим. X и Y задают положение на раме, Z добавляет локальную подставку длиной 160 мм с двумя стойками. Подъём от 50 мм либо 0. Геометрические зазоры приняты для эскиза.</p>Грани ячеек разбиты на треугольники. Вес приложен в центрах их площадей, включая скрытые для просмотра вставки. PLA считается как сплошной слой по нормали, бумага по граммажу. Это оценка без припусков, клея и поддержек. Толщина расчёта не меняет STL. Решётка ячеек, если включена, из PLA 1240 кг/м³.<p>По периметру принята полая труба 40 × 25 мм, алюминий 2700 кг/м³. Масса метра равна площади сечения, умноженной на плотность. Ячейки передают вес на раму. Трос не закреплён в бумаге или пластике. Вставки, обрешётку и стыки предстоит проверить отдельно.</p><p>Учитывается нижний узел и половина веса каждого троса. Массы фурнитуры и троса ориентировочные. По умолчанию светильники подвешены независимо. Укажите массу, если они опираются на кассету. Верхняя опора и вторая половина веса тросов в эту нагрузку не входят.</p><p>Жёсткая кассета, g = 9,80665 м/с². Суммы сил и моментов равны нулю, тросы работают только на растяжение. При нескольких решениях выбран минимум суммы квадратов натяжений. Диапазон каждой точки показан отдельно. Нужны данные о жёсткости и преднатяжении.</p><p>Внутренние точки опираются на поперечины со стойками над поверхностью. Их размеры учитываются в длине трубы. Высота определяется самой высокой гранью с дополнительным зазором. Ширину и длину задают в процентах между кромками. Проектные оси верхнего крепления перемещаются вместе с точками. Существующее перекрытие требует отдельной проверки.</p><p>На схеме по фотографии указано условное основание. Конструкция и несущая способность перекрытия неизвестны. Тросы вертикальные. Для них зарезервированы полосы вне лотков, их опор и бокового отвода. Верхняя пластина и позиции анкеров условные. Перед монтажом в общественном здании нужны обследование основания, расчёт верхней опоры, анкеров и стыков, проверка прогиба, устойчивости, возможного отказа троса и пожарных характеристик. По этому эскизу монтировать нельзя.</p><a rel="noopener" href="https://prusament.com/wp-content/uploads/2022/10/PLA_Prusament_TDS_2021_10_EN.pdf#page=2">Плотность PLA ↗</a> · <a rel="noopener" href="https://www.talurit.com/p/ferrules-fittings/t-ferrule-aluminium-turnback/">Опрессовка ↗</a> · <a rel="noopener" href="https://www.consultant.ru/document/cons_doc_LAW_78699/5b8bc18662bfe8fdffa8fbd3e5e97e42d81b2c73/">ФЗ-123, ст. 134 ↗</a></div></details>');
  wrap.before(box);const editor=installSlingLayout(box.querySelector('.sl-host'),ops);
  box.querySelector('.sl-title + .kit-split + .sl-copy').onclick=()=>editor.setType(editor.type,true);
  const get=cls=>box.querySelector('.kit-'+cls),actions=get('actions').children;
@@ -228,6 +287,7 @@ function installRigging(wrap,ops){
    if(key==='uniform')input.checked=k.uniform;else input.value=key==='fittings'?k.fittings[editor.type]:k[key];
   }
   get('why').innerHTML='<div><b>+</b>'+o.plus+'</div><div><b>−</b>'+o.minus+'</div>';
+  box.querySelector('.cr-top').href=S.href(selected,d,'terminal');
   actions[0].textContent='Узел T'+(selected+1)+' · 3D';actions[0].href=S.href(selected,d,'hardware');actions[1].href='estimate.html#'+actions[0].href.split('#')[1];
   get('weight').innerHTML='<div>Расчётная масса<strong>'+f(base.mass,2)+' кг</strong></div><div>Пик N'+(base.valid?'':' · условно')+'<strong>'+f(required,2)+' Н</strong></div>';
   const reaction=sol&&!base.valid?'Условная связь в центре нужна для равновесия. Реакция '+f(Math.hypot(...sol.reaction),3)+' Н. В проекте связи нет. ':base.reason+' ';

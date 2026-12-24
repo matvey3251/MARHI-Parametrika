@@ -109,7 +109,10 @@
    band(.48*radius,radius,.48*radius,neck,'socket',metal);
    band(.48*radius,neck,0,neck,'socket',metal);
    const mount=(s.room?.enabled?s.room.height:3.5)-y;
-   if(mount>neck)band(.002,neck,.002,mount,'socket',metal);
+   // A decorative bulb in the service zone has no confirmed support.
+   // Do not depict its cord as penetrating the tray.
+   const conflict=s.kit?.route&&root.Corridor.blocked(s.room||{length:14,height:4.2},s.kit.route,[x,y,z]);
+   if(mount>neck&&!conflict)band(.002,neck,.002,mount,'socket',metal);
   }
   return {faces:out,centers};
  }
@@ -143,3 +146,4 @@
  if(typeof module!=='undefined')module.exports=design;
  root.FormaDesign=design;
 })(globalThis);
+

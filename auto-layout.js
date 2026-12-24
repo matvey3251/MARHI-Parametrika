@@ -24,6 +24,10 @@
  function clash(d,lamps){
   const issue=S.check(d);if(issue)return issue;
   const ns=S.nodes(d),braces=S.braces(d);
+  if(d.route)for(const {p} of lamps){
+   if(root.Corridor.blocked(d.r,d.route,p)&&p[1]+(p.radius||.047)*1.72>d.r.height-d.route.down)
+    return 'Подсветка ячейки попадает в габарит лотков или светильника. Проверьте высоту и размещение ламп.';
+  }
   const feet=S.braces({...d,rises:[]}).filter(([a,b])=>dist(a,b)<1e-5);
   const area=ns.some((n,i)=>ns.slice(i+1).some(m=>ns.some(p=>
    Math.abs((n.lower[0]-m.lower[0])*(p.lower[2]-m.lower[2])-(p.lower[0]-m.lower[0])*(n.lower[2]-m.lower[2]))>1e-5)));
@@ -33,15 +37,15 @@
    const near=d.rises?.[id] ? .125:.055;
    if(!n.inner&&feet.some(([c])=>dist(c,a)<near))return 'Под площадкой T'+(id+1)+' проходит стойка.';
    if(n.inner&&Math.min(...n.axis.map(p=>dist(p,a)))<near)return 'Площадка слишком близко к стойке.';
-   if(Math.abs(b[2])+.115>d.r.length/2)return 'Верхний профиль выступает за границы помещения.';
+   if(!d.route&&Math.abs(b[2])+.115>d.r.length/2)return 'Верхний профиль выступает за границы помещения.';
    // Adjacent upper rails are 230 mm long. Plan overlap is not allowed.
    for(const m of ns.slice(id+1)){
-    if(Math.abs(b[0]-m.upper[0])<.082&&Math.abs(b[2]-m.upper[2])<.232)return 'Пересекаются верхние площадки.';
+    if(Math.abs(b[0]-m.upper[0])<(d.route?.13:.082)&&Math.abs(b[2]-m.upper[2])<(d.route?.10:.232))return 'Пересекаются верхние площадки.';
     // Compare cable positions at the same elevation, including skew cables.
     const bottom=Math.max(a[1],m.lower[1]);
-    const line=(n,y)=>n.upper.map((x,j)=>x+(n.lower[j]-x)*(3.5-y)/n.rise);
+    const line=(n,y)=>n.upper.map((x,j)=>x+(n.lower[j]-x)*(n.upper[1]-y)/n.rise);
     const delta=y=>line(n,y).map((x,j)=>x-line(m,y)[j]);
-    if(pointDistance([0,0,0],delta(bottom),delta(3.5))<.035)return 'Трассы тросов пересекаются или слишком близки.';
+    if(pointDistance([0,0,0],delta(bottom),delta(b[1]))<.035)return 'Трассы тросов пересекаются или слишком близки.';
    }
    for(const {p} of lamps){
     if(pointDistance(p,a,b)<(p.radius||.047)+.035||Math.abs(p[0]-b[0])<.06&&Math.abs(p[2]-b[2])<.12)
@@ -113,6 +117,21 @@
   const weights=field(base,t,g),rasterArea=Math.max(.01,width*length);
   let tried=0,reason='',fallback;
   const choices=[],seen=new Set(),types=Array.from({length:n},(_,i)=>k.points?.[i]?.[2]??k.type);
+  // Project new candidates onto the two clear strips in room space,
+  // accounting for skew and off-centre rooms. Never adjust manual input.
+  function avoid(points,alternate){
+   if(!base.route)return points;
+   const C=root.Corridor,zone=C.layout(base.r,base.route);
+   return points.map(([u,v,type],i)=>{
+    const p=S.at(c,u,v);
+    if(!C.blocked(base.r,base.route,p))return [u,v,type];
+    const l=S.at(c,0,v)[0],r=S.at(c,1,v)[0],right=u===.5?((i+alternate)%2===1):p[0]>=zone.x;
+    const target=right?zone.hi+.008:zone.lo-.008;
+    let pos=clamp(0,(target-l)/(r-l||1),1);
+    if(Math.min(pos,1-pos)*Math.abs(r-l)<.057)pos=pos<.5?0:1;
+    return [round(pos),v,type];
+   });
+  }
   function test(points){
    const sig=JSON.stringify(points);if(seen.has(sig))return;seen.add(sig);tried++;
    const d=S.customEnds({...base,points,rises:points.map(()=>0),lift:points.some(S.inside)?base.lift:0,take:t,rasterArea});
@@ -138,7 +157,8 @@
       list.push([round(u),v,types[list.length]]);
      }
     }
-    test(list);
+    test(avoid(list,0));
+    if(base.route&&list.some(p=>p[0]===.5))test(avoid(list,1));
    }
   }
   // Refine one station at a time around the best grid. Preserve shared
@@ -171,7 +191,7 @@
  }
  function project(s){
   const g=sample(s),k=s.kit;
-  const next=JSON.stringify([s.room?.height,s.room?.width,s.room?.length,k.points?.map(p=>p[2]),k.type,k.wall,k.gsm,k.density,k.material,k.tube,k.wire,k.lamp,k.extra,k.fittings,k.uniform,k.limit]);
+  const next=JSON.stringify([s.room?.height,s.room?.width,s.room?.length,k.route,k.points?.map(p=>p[2]),k.type,k.wall,k.gsm,k.density,k.material,k.tube,k.wire,k.lamp,k.extra,k.fittings,k.uniform,k.limit]);
   if(next!==key){answer=search(s,g);key=next;}
   return answer;
  }

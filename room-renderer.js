@@ -101,7 +101,18 @@ void main(){
   col=(base*(1.-power*.56)+lit*power)*edgeShade;
   col+=day*sheen*optics.z;
   col*=1.+pattern*finish;
- }else if(m==17.){
+ }else if(m==20.){
+  col=mix(vec3(.77,.78,.79),vec3(1.7,1.57,1.38),.4+.6*lighting.y);
+ }else if(m==17.||m==18.||m==19.||m==21.||m==22.){
+  // Cut-outs in the bottom skin are actual discarded fragments, so the
+  // supporting metalwork is visible through them from both sides.
+  if((m==18.||m==19.)&&abs(tint.y)>.8){
+   vec2 st=m==18.?p.xz:p.zx;
+   vec2 cell=abs(mod(st+vec2(.025,.055),vec2(.05,.11))-vec2(.025,.055));
+   if(length(vec2(cell.x,max(cell.y-.021,0.)))<.0057||
+      (abs(cell.y-.048)<.0025&&cell.x<.006))discard;
+  }
+  if(m==21.&&abs(tint.x)>.8&&abs(mod(p.z+.045,.09)-.045)<.017&&abs(mod(p.y,.056)-.028)<.005)discard;
   // Brushed aluminium. Use each tube face normal, not one constant
   // colour for all three visible faces of the rail and its supports.
   vec3 n=tint/max(.0001,length(tint));
@@ -114,6 +125,8 @@ void main(){
   float grain=(noise2(vec2((p.x+p.z)*220.,p.y*2450.))-.5)*.032;
   float shine=.25+.23*sky+.24*key+.11*bands+.15*edge+grain*finish;
   col=shine*vec3(.88,.96,1.04)+vec3(.065,.055,.05)*day+.018*glow*lamp;
+  if(m==18.||m==19.||m==21.)col=mix(col,vec3(shine),.68)*.83;
+  if(m==22.)col*=.49;
  }else if(m==3.){
   // Window reflections use the reflected view ray and planes of the room.
   vec3 reflected=vec3(-ray.x,ray.yz);
@@ -253,17 +266,19 @@ void main(){
   gl.uniform3f(uniform('model'),s.width/2,s.length/2,.22+.56*Math.sin(s.lightElevation*Math.PI/180));
   const d=root.Suspension&&root.FormaMetal&&s.cables?Suspension.snapshot(s):null;
   const all=triangles(faces);
-  if(!this.studio)all.push(...RoomModel.mesh(s.room,eye(camera),CeilingEdit.support(s).span,d?null:s.cables));
+  if(!this.hideRoute&&s.kit?.route&&(!this.studio||this.parallel)&&!faces.some(f=>f.routePart))all.push(...triangles(Corridor.mesh(r,s.kit.route)));
+  if(!this.studio)all.push(...RoomModel.mesh(s.room,eye(camera),CeilingEdit.support(s).span,d||s.kit?.route?null:s.cables));
   let hardware;
   if(d){
    hardware=FormaMetal.prepareScene(gl,d,s.kit||FormaKit.clean(),camera,H,parallel);
    all.push(...hardware.lines);
   }else if(s.cables)for(const cable of CeilingEdit.cables(s))all.push(...RoomModel.cableMesh(CeilingEdit.warp(cable.upper,s),CeilingEdit.warp(cable.lower,s)));
   function submit(data,mode){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);for(const [name,size,offset]of [['aPosition',3,0],['aWorld',3,3],['aColor',3,6],['aMaterial',1,9],['aFold',1,10],['aOpacity',1,11]]){const a=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,size,gl.FLOAT,false,48,offset*4);}gl.drawArrays(mode,0,data.length/12);}
+  const serviceIds={tray:18,side:19,led:20,rim:21,strut:22,body:22,hanger:22,trim:17};
   function data(faces){
    const out=[];
    for(const f of faces){
-    const rgb=color(f,s),id=f.room?(materials[f.material]||13):f.kind===0?1:f.kind===1?2:f.kind===3?17:13;
+    const rgb=color(f,s),id=f.routePart?serviceIds[f.routePart]:f.room?(materials[f.material]||13):f.kind===0?1:f.kind===1?2:f.kind===3?17:13;
     for(let index=0;index<f.v.length;index++){
      const p=f.v[index],world=f.room?p:CeilingEdit.warp(p,s);
      const fold=f.fold?.[index]??(id===2?1:0);
