@@ -17,7 +17,7 @@ function initialiseRoomUI(){
    syncGuides();
    guideButton.textContent=visible?'Скрыть разметку':'Показать разметку';
  }
- function syncGuides(){stage.classList.toggle('is-presenting',view==='model'&&state.room?.enabled&&RoomRenderer.cleanView);guideButton.hidden=!state.room?.enabled||view!=='model'||!RoomRenderer.status().ready;}
+ function syncGuides(){stage.classList.toggle('is-presenting',view==='model'&&!stage.dataset.lampView&&state.room?.enabled&&RoomRenderer.cleanView);guideButton.hidden=!!stage.dataset.lampView||!state.room?.enabled||view!=='model'||!RoomRenderer.status().ready;}
  window.addEventListener('ceiling:camera',syncGuides);
  window.addEventListener('ceiling:selection',()=>{
    if(RoomRenderer.cleanView&&api.getSelectedCell()){guides(true);draw();}

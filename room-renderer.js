@@ -64,7 +64,7 @@ void main(){
  if(hasLamp)m-=13.;
  if(selective){
   if(hasLamp)glow=min(1.,glow*1.3);
-  else if(m<=2.)glow*=.115*spill;
+  else if(m<=2.)glow*=.22*spill;
   else if(m!=16.)glow*=spill;
  }
  if(m==16.){
@@ -78,7 +78,7 @@ void main(){
   float a=m==2.?1.:.32+.54*fold+.15*tint.r;
   float edgeShade=m==1.?(.80+.2*smoothstep(0.,.39,fold)):1.;
   vec3 paper=tint*(.19+day*.94)*vec3(.95,.97,1.)*(.84+.16*fold);
-  if(selective&&!hasLamp)paper*=.78;
+  if(selective)paper*=.84;
   vec3 lit=lamp*(.46+.76*a)*(.55+.45*tint.r);
   col=(paper*(1.-.67*glow)+lit*glow)*edgeShade;
   if(m==2.)col+=lamp*glow*.105;

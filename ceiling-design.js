@@ -88,8 +88,8 @@
    const radius=clamp(Math.sqrt(Math.abs(c.poly.reduce((v,a,i)=>{
     const b=c.poly[(i+1)%c.poly.length];return v+a[0]*b[1]-b[0]*a[1];
    },0))*.5)*.165,.016,.047);
-   const [x,y,z]=[p[0],p[1]+radius+.048,p[2]];
-   centers.push([x,y,z]);
+   const [x,y,z]=[p[0],p[1]+radius+.068,p[2]];
+   centers.push(Object.assign([x,y,z],{room:true,radius}));
    if(s.showBulbs===false)continue;
    const point=(r,h,i)=>Object.assign([x+r*Math.cos(i*Math.PI/5),y+h,z+r*Math.sin(i*Math.PI/5)],{room:true});
    const band=(a,h,b,k,material,color)=>{
@@ -119,7 +119,27 @@
   const base=bulb?141:shade;
   return 'rgb('+target.map(v=>Math.round(base*(1-power)+power*v)).join(',')+')';
  }
- const design={lightColor,clean,base,node,knots,evaluator,preset,anchor,nearest,pattern,lamps,move,fixtures};
+ // Identify the sources in the dedicated top view even at low zoom.
+ function highlights(ctx,centers,project,s,focal){
+  if(!s.showBulbs||!s.glow)return;
+  ctx.save();
+  for(const p of centers){
+   const [x,y,depth]=project(p);
+   if(depth<=.01)continue;
+   const r=clamp(p.radius*focal/depth,4.2,36),outer=3*r;
+   const gradient=ctx.createRadialGradient(x,y,0,x,y,outer);
+   const cold=s.kelvin>4600,ray=cold?'160,215,255':'255,178,42';
+   gradient.addColorStop(0,'rgba('+ray+',.97)');
+   gradient.addColorStop(.38,'rgba('+ray+',.44)');
+   gradient.addColorStop(1,'rgba('+ray+',0)');
+   ctx.globalAlpha=Math.sqrt(s.glow/100);
+   ctx.fillStyle=gradient;ctx.fillRect(x-outer,y-outer,2*outer,2*outer);
+   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=cold?'#f4fcff':'#fffbe6';ctx.fill();
+   ctx.strokeStyle=cold?'#428bb7':'#b97616';ctx.lineWidth=1.2;ctx.stroke();
+  }
+  ctx.restore();
+ }
+ const design={highlights,lightColor,clean,base,node,knots,evaluator,preset,anchor,nearest,pattern,lamps,move,fixtures};
  if(typeof module!=='undefined')module.exports=design;
  root.FormaDesign=design;
 })(globalThis);

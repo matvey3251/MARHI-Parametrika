@@ -21,7 +21,7 @@
   const light=mount('lighting'),curve=mount('attractors');
   let mode='',selected=-1,gesture=null,scale=1,board,cache='',draft=null;
   const pair=el('div','design-pair',light);
-  const all=button(pair,'Все ячейки',()=>{close();api.setLamps({selective:false});});
+  const all=button(pair,'Все ячейки',()=>{close();if(stage.dataset.lampView)inside();api.setLamps({selective:false});});
   function lamps(){
    api.setLamps({selective:true,bulbs:state.bulbs??D.pattern(polygons,state)});
    open('light');
@@ -96,12 +96,20 @@
   function inside(){close();$('.room-view-actions button:nth-child(2)').click();}
   function above(){
    close();
-   $('.room-view-actions button:nth-child(3)').click();
-   camera.yaw=-Math.PI/2;camera.pitch=.89;
+   api.selectCell(-1);
+   $('[data-view=model]').click();
+   stage.dataset.lampView='on';
+   camera.yaw=-Math.PI/2;camera.pitch=1.08;
    camera.fit(faces.flatMap(f=>f.v).concat(CeilingEdit.rails(state).flatMap(f=>f.v)),W,H,.87);
    $('#viewlabel').textContent='ЛАМПЫ / ВИД СВЕРХУ';draw();
    window.dispatchEvent(new CustomEvent('ceiling:camera'));
   }
+  function leaveTop(){
+   if(!stage.dataset.lampView)return;
+   delete stage.dataset.lampView;
+  }
+  document.querySelectorAll('[data-view],.room-view-actions button').forEach(b=>b.addEventListener('click',leaveTop,true));
+  window.addEventListener('ceiling:reset',leaveTop);
   function close(){
    mode='';draft=null;gesture=null;selected=-1;panel.hidden=true;
    stage.classList.remove('editing-plan');cache='';
@@ -139,6 +147,7 @@
    show.checked=state.showBulbs;
    editLamps.textContent='Расставить лампы · '+D.lamps(polygons,state).size;
    for(const [k,b] of Object.entries(buttons))pressed(b,k===state.curveType);
+   if(!state.selective)leaveTop();
    if(mode==='light'&&!state.selective)close();
    if(!mode)return;
    if(mode==='light'&&!D.lamps(polygons,state).has(selected)||mode==='curve'&&selected>=currentPoints().length)selected=-1;
