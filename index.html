@@ -1,34 +1,59 @@
 <!doctype html>
 <html lang="ru">
-<head><script src="theme.js?v=blue-1"></script>
+<head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="FORMA — интерактивное исследование параметрического потолка. Выберите модель и настройте геометрию, аттрактор, подвесы и свет.">
-  <meta name="theme-color" content="#f1f5fb">
-  <title>FORMA — архитектура формы</title>
-  <link rel="stylesheet" href="landing.css?v=home-screen-1">
-<link rel="stylesheet" href="theme.css?v=blue-1"></head>
-<body class="home-screen">
-  <a class="skip-link" href="#content">Перейти к содержимому</a>
-  <header class="masthead">
-    <a class="brand" href="index.html" aria-label="FORMA, главная">FORMA<span>.</span></a>
-    <span class="discipline">Параметрическое проектирование</span>
-    <a class="header-link" href="#tools">Выбрать модель </a>
-  </header>
-  <main id="content">
-    <section class="hero" aria-labelledby="welcome-title">
-      <div class="hero-copy">
-        <p class="eyebrow">МАРХИ / Исследование потолка</p>
-        <h1 id="welcome-title">Пространство начинается<br><em>с формы.</em></h1>
-        <p class="about">Ячеистый потолок, который меняется вместе с вашей идеей. Управляйте геометрией, глубиной складок и светом в интерактивной модели.</p>
-        <a class="cta" href="ceiling-original.html">Открыть конфигуратор <span aria-hidden="true">↗</span></a><nav class="quick-tools" id="tools" aria-label="Инструменты проекта"><p>Исследуйте проект</p><a href="ceiling-original.html"><span class="tool-number">01</span><span><strong>Исходная форма</strong><small>Геометрия · аттрактор · свет</small></span><span aria-hidden="true">↗</span></a><a href="ceiling-recesses-down.html"><span class="tool-number">02</span><span><strong>Углубления вниз</strong><small>Другой характер поверхности</small></span><span aria-hidden="true">↗</span></a><a href="connectors.html"><span class="tool-number">03</span><span><strong>Соединения ячеек</strong><small>5 узлов · сборка · файлы деталей</small></span><span aria-hidden="true">↗</span></a></nav>
-      </div>
-      <figure class="hero-figure">
-        <img src="assets/ceiling-project.png" alt="Концепция ячеистого потолка в коридоре" fetchpriority="high">
-        <figcaption>Концепция потолка · визуализация из материалов проекта. Форму можно настроить в конфигураторе.</figcaption>
-      </figure>
-    </section>
-  </main>
-
+  <meta name="description" content="Сравните два профиля ячеистого потолка в 3D. Настройте геометрию, подвесы и свет, изучите соединения и экспортируйте модель в STL.">
+  <meta name="theme-color" content="#f9f8f5">
+  <title>FORMA — Параметрический потолок · МАРХИ</title>
+  <script src="theme.js?v=blue-1"></script>
+  <link rel="stylesheet" href="home.css?v=1">
+  <script defer src="cell-layout.js"></script>
+  <script defer src="home-preview.js?v=1"></script>
+</head>
+<body><a href="#content" class="skip">Перейти к содержимому</a>
+<header class="wrap"><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 38 12 38 28 20 38 2 28 2 12Z M20 12 28 16 28 24 20 28 12 24 12 16Z M20 2V12 M38 12 28 16 M38 28 28 24 M20 38V28 M2 28 12 24 M2 12 12 16"/></svg>FORMA<span>.</span></div>
+<nav aria-label="Проект"><a class="assembly" href="connectors.html"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M2 7 12 2 22 7 12 12Z M2 12 12 17 22 12 M2 17 12 22 22 17"/></svg>Узлы и сборка</a>
+</nav>
+</header>
+<main id="content" class="wrap">
+<div class="intro">
+<p class="kicker">МАРХИ &nbsp;/&nbsp; 3D-конфигуратор</p>
+<h1>Параметрический <em>потолок</em></h1>
+<p class="lead">Выберите профиль ячейки, настройте глубину складок и освещение. Готовую модель можно скачать в формате STL.</p>
+</div>
+<figure aria-label="Предпросмотр потолка">
+<div class="frame">
+<button class="photo" aria-label="Развернуть визуализацию потолка" aria-haspopup="dialog"><img src="assets/ceiling-project.png" fetchpriority="high" width="550" height="726" alt="Складчатые ячейки с тёплой подсветкой вдоль коридора"><span class="zoom"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/></svg></span></button>
+<div class="scene" hidden>
+  <canvas tabindex="0" aria-label="Модель потолка. Вращение стрелками, плюс и минус для масштаба, Home для сброса."></canvas>
+  <span class="hint">Потяните для вращения</span>
+  <span class="dimensions">1,8 × 8 м</span>
+  <button type="button" class="reset" title="Вернуть ракурс" aria-label="Вернуть ракурс">
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>
+  </button>
+  <div class="magnify">
+    <button type="button" aria-label="Отдалить">−</button><output aria-label="Масштаб">100%</output><button type="button" aria-label="Приблизить">+</button>
+  </div>
+</div>
+</div>
+<div class="modes" role="group" aria-label="Вид потолка" hidden>
+  <button type="button" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="1"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 3 2 5-6 5 7"/></svg>Интерьер</button>
+  <button type="button" aria-label="3D · Выступы вниз" aria-pressed="false">3D · Выступы</button>
+  <button type="button" aria-label="3D · Ниши вверх" aria-pressed="false">3D · Ниши</button>
+</div>
+</figure>
+<section id="tools" class="choice" aria-labelledby="choose">
+<h2 class="legend" id="choose">Открыть модель<span>На разрезах помещение снизу</span></h2>
+<a class="model" href="ceiling-original.html">
+<svg class="section" viewBox="0 0 110 58" aria-hidden="true"><g><path d="M2 12H108" class="datum"/><path d="M9 12 40 46H70L101 12Z" class="face"/><path d="M2 12H9L40 46H70L101 12H108"/><path d="M55 18v19m-5-5 5 5 5-5" class="guide"/></g></svg>
+<span><strong>Выступы вниз</strong><small>Центр ячейки ниже обода</small></span><span class="go"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M4 12H20M13 5 20 12 13 19"/></svg></span>
+</a>
+<a class="model" href="ceiling-recesses-down.html">
+<svg class="section" viewBox="0 0 110 58" aria-hidden="true"><g transform="translate(0 58) scale(1 -1)"><path d="M2 12H108" class="datum"/><path d="M9 12 40 46H70L101 12Z" class="face"/><path d="M2 12H9L40 46H70L101 12H108"/><path d="M55 18v19m-5-5 5 5 5-5" class="guide"/></g></svg>
+<span><strong>Ниши вверх</strong><small>Центр ячейки выше обода</small></span><span class="go"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M4 12H20M13 5 20 12 13 19"/></svg></span>
+</a>
+</section></main>
+<dialog aria-label="Визуализация потолка в интерьере"><img alt="Визуализация потолка в коридоре целиком"><button class="close" aria-label="Закрыть"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18 M6 18 18 6"/></svg></button></dialog>
 </body>
 </html>
