@@ -45,21 +45,24 @@
    const station=document.createElement('small');if(id%2===0){station.style.gridArea='3 / '+(col+1);grid.append(station);}
    const tag=link(id,'mount-tag','к перекрытию');tag.textContent=num;
    const leader=document.createElement('i');leader.className='mount-lead';
-   const targets=['примыкание к плите','трос у лотка','трос у рамы'].map(label=>{
+   const targets=['примыкание к плите','трос у лотка','детали у рамы'].map(label=>{
     const a=link(id,'mount-point',label);a.tabIndex=-1;return a;
    });
    overlay.append(leader,...targets,tag);
    groups.push({id,button,station,leader,tag,targets,all:[button,leader,tag,...targets]});
   }
+  const rig=installRigging(wrap,overlay,groups);
   function update(){
-   const d=S.snapshot(state,inverted),sig=S.encode(d)+state.cables;
+   const d=S.snapshot(state,inverted);
+   rig.update(d);
+   const sig=S.encode(d)+state.cables+JSON.stringify(d.take);
    check.checked=state.cables;
    if(sig===signature)return;
    signature=sig;data=d;points=S.nodes(d);
    for(const {id,button,tag,station,targets} of groups){
     const p=points[id];station.textContent=mm(p.top[2]);
-    button.href=tag.href=targets[0].href=S.href(id,d);
-    targets[1].href=S.href(id,d,'rail');targets[2].href=S.href(id,d,'edge');
+    button.href=tag.href=S.href(id,d,'hardware');targets[0].href=S.href(id,d,'top');
+    targets[1].href=S.href(id,d,'rail');targets[2].href=S.href(id,d,'hardware');
     button.title='T'+(id+1)+' · длина по оси '+mm(p.length)+' мм · открыть в 3D ↗';
    }
    highlight(active);
@@ -70,6 +73,7 @@
    const focused=!!stage.dataset.mountView;
    const visible=state.cables&&view!=='photo'&&!stage.dataset.lampView&&!stage.classList.contains('editing-plan')&&
     (focused||view==='plan'||!state.room?.enabled||!RoomRenderer.cleanView);
+   rig.paint(focused&&visible);
    overlay.hidden=!visible;
    if(!visible)return;
    const taken=[];
@@ -86,8 +90,8 @@
     if(tag.hidden)continue;
     const other=projection(S.fixed(points[id^1].top));
     const sign=Math.abs(coords[0][0]-other[0])<1?(id%2?1:-1):coords[0][0]<other[0]?-1:1;
-    let tx=Math.min(W-24,Math.max(24,x+sign*34)),ty=Math.min(H-28,Math.max(24,y-36));
-    for(let n=0;n<12&&taken.some(([a,b])=>Math.abs(a-tx)<46&&Math.abs(b-ty)<35);n++){
+    let tx=Math.min(W-50,Math.max(50,x+sign*(W>650?52:32))),ty=Math.min(H-28,Math.max(24,y-36));
+    for(let n=0;n<12&&taken.some(([a,b])=>Math.abs(a-tx)<(W>650?98:49)&&Math.abs(b-ty)<36);n++){
      ty+=ty<y? -36:36;
      if(ty<20)ty=y+40;
      if(ty>H-20){ty=24;tx=Math.max(22,Math.min(W-22,tx+sign*48));}
@@ -104,7 +108,7 @@
   camera.screen=(p,w,h)=>{
    if(!stage.dataset.mountView)return perspective(p,w,h);
    const k=camera.focal(h)/camera.distance;
-   return [w/2+p[0]*k,h/2-p[1]*k,p[2]];
+   return [w/2+p[0]*k,h/2-rig.inset()/2-p[1]*k,p[2]];
   };
   const original=draw;
   draw=function(){original();arrange();};
@@ -121,7 +125,7 @@
    const spans=bounds.map(([lo,hi])=>hi-lo);
    camera.target=[0,1,2].map(j=>axes.reduce((a,v,i)=>a+v[j]*(bounds[i][0]+bounds[i][1])*.5,0));
    camera.distance=Math.max(.03,camera.focal(H)*Math.max(
-    spans[0]/Math.max(W*.55,W-120),spans[1]/Math.max(H*.50,H-180)
+    spans[0]/Math.max(W*.55,W-120),spans[1]/Math.max((H-rig.inset())*.50,H-rig.inset()-135)
    ));
   }
   function enter(){

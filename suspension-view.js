@@ -2,10 +2,11 @@
  'use strict';
  const S=Suspension,$=id=>document.getElementById(id);
  const params=new URLSearchParams(location.search);
- const def=S.snapshot({width:1.8,length:8,drop:.55});
- const data=location.hash?S.decode(location.hash.slice(1)):def;
+ const K=FormaKit,def=K.example();
+ const data=location.hash?K.read(location.hash):def;
  const node=params.get('node')||'T1';
  if(!data||!/^T[1-6]$/.test(node)){$('sheet').hidden=true;$('error').hidden=false;return;}
+ const kit=data.take?.k||K.clean();
  const nodes=S.nodes(data),r=data.r,figure=$('figure'),buttons=[...document.querySelectorAll('#views button')];
  const num=(n,d=1)=>Number(n.toFixed(d)).toLocaleString('ru-RU',{maximumFractionDigits:d,useGrouping:false}).replace('-','−');
  const mm=v=>num(v*1000),dim=v=>mm(v)+' мм';
@@ -15,6 +16,11 @@
  $('back').href=base;
  $('model').textContent=(data.recess?'Ниши':'Выступы')+'  /  '+(location.hash?'Из проекта':'Базовая модель');
  const L=(i,v=part)=>S.href(i,data,v).replace('#',exploded?'&spread=1#':'#');
+ K.options.forEach((o,i)=>{
+  const button=document.createElement('button');button.textContent=o.short;button.title=o.name;
+  button.onclick=()=>{kit.type=i;part='hardware';update();};
+  $('variants').append(button);
+ });
  const slots=nodes.map((_,i)=>{
   const a=document.createElement('a');a.textContent='T'+(i+1);a.title='Подвес T'+(i+1);$('positions').append(a);
   a.onclick=e=>{if(e.ctrlKey||e.shiftKey||e.metaKey||e.altKey)return;e.preventDefault();id=i;update();};
@@ -24,20 +30,31 @@
   const p=nodes[id],t='T'+(id+1),height=r.height;
   document.title='FORMA · Подвес '+t+' · '+(data.recess?'Ниши':'Выступы');
   $('code').textContent=t;
+  const result=data.take?K.run(data):null,v=result?.sol?.rows[id],o=K.options[kit.type];
+  [...$('variants').children].forEach((a,i)=>a.setAttribute('aria-pressed',String(i===kit.type)));
+  $('effort').innerHTML=v?'<b>'+num(v.t,2)+' Н · '+t+'</b>V '+num(v.v,2)+' Н &nbsp; H '+num(v.h,2)+' Н · '+num(v.angle)+'°<br>Диапазон по статике '+num(v.tMin,2)+' — '+num(v.tMax,2)+' Н<br>'+(kit.material==='pla'?'PLA':'Бумага')+' · '+num(result.base.mass,2)+' кг · 6 тросов<em>'+(result.base.valid?'':('Условно, нужна боковая связь '+num(Math.hypot(...result.sol.reaction),3)+' Н. '))+'Прочность не подтверждена.</em>':result?result.base.reason:'Для расчёта откройте узел из модели потолка.';
+  $('purchase').hidden=!data.take;
+  $('purchase').href='estimate.html#'+S.href(id,data).split('#')[1];
+  $('option').innerHTML='<b>Нижний узел · '+o.name+'</b><p>+ '+o.plus+'</p><p>− '+o.minus+'</p><a target="_blank" rel="noopener" href="'+o.source+'">Аналог конструкции ↗</a><p>Условная геометрия, угол в плоскости тяги. Посадки и отверстия нужно сверить. Смена варианта здесь влияет только на эту вкладку и смету из неё.</p>';
   const content={
+   hardware:[o.name+' у рамы','Усилие передаётся от петли троса на металлический обушок и несущую раму. Ячейки из бумаги или PLA не служат точками подвеса.',
+    [['Трос с коушем','Ø4 мм'],['Пластина обушка','40 × 35 мм'],['Потайные винты','4 × М5 × 40'],['Шайбы и гайки','по 4 шт.'],['Профиль, мм','40 × 25 × '+num(kit.tube,2)],['Масса узла, оценка',num(kit.fittings[kit.type])+' г']]],
+   terminal:['D-скоба под лотком','Общий верхний узел наклонного троса. Опрессованная петля через коуш и скобу соединена с обушком. Для крепления лотка к перекрытию нужен отдельный проект.',
+    [['Профиль лотка','50 × 50 мм'],['Винты, эскиз','4 × М5 × 70'],['Шайбы и гайки','по 4 шт.'],['Скоба','6 мм'],['Угол от вертикали',num(p.angle)+'°']]],
+
    top:['Примыкание к перекрытию','Штриховка показывает зазор между плитой и поперечной балкой. В этой зоне нужно спроектировать крепление.',
     [['Низ плиты',dim(height)],['Зазор', '25 мм'],['Сечение балки','140 × 125 мм'],['Пластина под балкой','110 × 110 × 15 мм']]],
    full:['От плиты до контура','Показан один из двух подвесов на поперечной балке. Длина троса измерена по оси между точками модели, без припусков.',
     [['Перепад от плиты',dim(height-p.lower[1])],['Смещение троса в плане',dim(p.offset)],['Длина троса по оси',dim(p.length)],['Угол от вертикали',num(p.angle)+'°']]],
-   rail:['Тяга и лоток','Пластина расположена над пересечением профилей. Начало наклонного троса задано на нижней плоскости лотка. Наконечник ещё не выбран.',
+   rail:['Тяга и лоток','Пластина расположена над пересечением профилей. Начало наклонного троса задано на нижней плоскости лотка. Петлю и скобу можно рассмотреть на вкладке «У лотка · 3D».',
     [['Сечение тяги','22 × 22 мм'],['Тяга между пластинами',dim(height-.165-3.565)],['Нижняя пластина','80 × 90 × 15 мм'],['Профиль лотка','50 × 50 мм']]],
-   edge:['Подвес у контура','Окружностью отмечена точка на кромке после всех перемещений. В модели задана только ось рамы. Сечение и зажим предстоит определить.',
+   edge:['Подвес у контура','Окружностью отмечена точка на кромке после всех перемещений. Здесь показана ось рамы. Подробный вид доступен на вкладке «У рамы · 3D».',
     [['Отметка кромки',dim(p.lower[1])],['Перепад от лотка',dim(p.rise)],['Длина троса по оси',dim(p.length)],['Угол от вертикали',num(p.angle)+'°']]]
   }[part];
   $('caption').textContent=content[0];$('description').textContent=content[1];
   $('values').innerHTML=content[2].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('');
   $('xyz').innerHTML=[['Плита',p.top],['Лоток',p.upper],['Контур',p.lower]].map(([k,v])=>'<tr><th scope="row">'+k+'</th>'+[v[0],v[2],v[1]].map(n=>'<td>'+mm(n)+'</td>').join('')+'</tr>').join('');
-  $('warning').textContent=(p.outside?'Ось за границей плиты. Измените длину комнаты. ':'')+'Тип анкеров, отверстия и зажимы не заданы. Несущая способность не проверена. Для монтажа нужен расчёт.';
+  $('warning').textContent=(p.outside?'Ось за границей плиты. Измените длину комнаты. ':'')+'Анкеры, усиление стенок трубы и защита от отвинчивания требуют проекта. Проверьте натяжение, вырыв, смятие, пожарную безопасность и возможный отказ одного подвеса. Монтаж по эскизу недопустим.';
   slots.forEach((a,i)=>{a.href=L(i);a.setAttribute('aria-current',String(i===id));});
   buttons.forEach(b=>b.setAttribute('aria-pressed',String(part===b.dataset.view)));
   $('explode').hidden=part==='edge';
@@ -128,6 +145,14 @@
  function paint(){
   const w=figure.clientWidth,h=figure.clientHeight;
   if(w<20||h<20)return;
+  const metal=$('metal');
+  metal.hidden=part!=='hardware'&&part!=='terminal';
+  if(!metal.hidden){
+   if(FormaMetal.paint(metal,figure,nodes[id],kit,part==='terminal',exploded,yaw,pitch,zoom)!==false)return;
+   metal.hidden=true;
+   figure.setAttribute('viewBox','0 0 '+w+' '+h);
+   figure.innerHTML='<text x="50%" y="50%" text-anchor="middle" fill="var(--ink)">WebGL недоступен. Выберите «Весь подвес».</text>';return;
+  }
   const {boxes,labels,lines,rings,fit}=geometry();
   const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
   const towards=[sy*cp,sp,cy*cp],right=[cy,0,-sy],down=[sy*sp,-cp,cy*sp];
@@ -186,6 +211,7 @@
   const a=nodes[id],dx=a.lower[0]-a.upper[0],dz=a.lower[2]-a.upper[2];
   yaw=part==='full'?(Math.atan2(-dz,dx)+(id%2?-.4:.4)):part==='edge'?(id%2?-.77:.77):-.64;
   pitch=part==='top'?-.19:part==='full'?.16:part==='edge'?.47:.36;
+  if(part==='hardware'||part==='terminal'){yaw=(id%2?-1:1)*.52;pitch=part==='hardware'?.28:-.24;}
   zoom=1;paint();
  }
  function update(){

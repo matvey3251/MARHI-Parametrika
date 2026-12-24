@@ -42,7 +42,7 @@
   return {r:R.clean({designVersion:2,width,length,height}),span,recess:!!variant,corners,ends};
  }
  function href(id,data,part='top'){
-  return 'suspension.html?node=T'+(id+1)+'&view='+part+'#'+encode(data);
+  return 'suspension.html?node=T'+(id+1)+'&view='+part+'#'+encode(data)+(data.take?'~'+encodeURIComponent(JSON.stringify(data.take)):'');
  }
  function box({lo,hi,key}){
   const pts=Array.from({length:8},(_,i)=>fixed(lo.map((v,j)=>i&(1<<j)?hi[j]:v)));

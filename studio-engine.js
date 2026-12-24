@@ -171,6 +171,7 @@
   window.CeilingStudio={
     defaults:structuredClone(defaults),getState:snapshot,
     setState(patch){flushHistory();state=validate({...state,...patch,rules:{...state.rules,...patch.rules}});ui();build();persist();flushHistory();draw();},
+    setKit(kit){flushHistory();state.kit=FormaKit.clean(kit);persist();flushHistory();draw();},
     setLamps(patch){
       flushHistory();
       Object.assign(state,CeilingEdit.design.clean({...state,...patch}));

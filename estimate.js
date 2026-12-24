@@ -1,0 +1,44 @@
+(function(){
+ 'use strict';
+ const $=id=>document.getElementById(id),K=FormaKit,f=K.fmt,C=PartsCatalog,d=location.hash?K.read(location.hash):K.example();
+ if(!d?.take){$('bill').hidden=true;$('error').hidden=false;return;}
+ const k=d.take.k;
+ $('back').href=(d.recess?'ceiling-recesses-down':'ceiling-original')+'.html#mounts';
+ $('project').textContent=(d.recess?'Ниши':'Выступы')+'   /   '+(location.hash?'Из проекта':'Пример 1,8 × 8 м');
+ let custom={},bill,model;
+ const price=v=>f(v,2)+' ₽',link=p=>'<a target="_blank" rel="noopener noreferrer" href="'+p.url+'">'+p.name+' ↗<small>'+(p.url.includes('wildberries')?'Wildberries':'Ozon')+' · '+price(p.price)+' / уп.</small></a>';
+ $('all').innerHTML=Object.values(C).map(link).join('');
+ const reserve=()=>+$('waste').value;
+ function render(){
+  const comparisons=K.options.map((o,type)=>{
+   const m=K.run({...d,take:{...d.take,k:{...k,type}}}),b=K.bill(m,C,reserve(),custom);
+   if(type===k.type){bill=b;model=m;}
+   return '<button data-type="'+type+'" aria-pressed="'+(k.type===type)+'">'+o.short+'<strong>'+price(b.total)+'</strong></button>';
+  });
+  $('types').innerHTML=comparisons.join('');
+  for(const b of document.querySelectorAll('[data-skin]'))b.setAttribute('aria-pressed',String(b.dataset.skin===k.material));
+  $('estimate').textContent=price(bill.total);
+  $('hardware').href=Suspension.href(0,d,'hardware');
+  $('safety').textContent=(model.base.valid?'':model.sol?'Для равновесия нужна дополнительная боковая связь. ':'Равновесие не найдено. ')+(bill.missing?'Есть позиции без цены. ':'')+'Предварительная смета. Анкеровка и верхняя опора не оценены. Товары не проверены для подвешивания над людьми.';
+  $('basis').innerHTML='<b>'+K.options[k.type].name+'</b> · '+(k.material==='pla'?'PLA '+f(k.wall,2)+' мм, '+f(k.density)+' кг/м³':'Бумага '+f(k.gsm)+' г/м²')+' · '+k.color.toUpperCase()+' · '+f(d.take.a[0],2)+' м² обшивки · '+f(model.perimeter,2)+' м рамы · '+f(model.cable,2)+' м троса по оси · '+f(model.base.mass,2)+' кг<br>'+K.options[k.type].plus+' '+K.options[k.type].minus;
+  $('lines').innerHTML=bill.rows.map(p=>'<tr><td>'+link(C[p.key])+(!p.match?'<small>Размер или плотность отличаются. Введите цену аналога за ту же фасовку.</small>':'')+'</td><td>'+f(p.qty,3)+' '+p.unit+'</td><td>'+f(p.pack)+' '+p.unit+'</td><td>'+p.packs+'</td><td><input type="number" step=".01" min="0" max="100000000" aria-label="Цена за упаковку · '+p.name+'" data-key="'+p.key+'" value="'+(p.priced?p.price:'')+'"></td><td>'+f(p.total,2)+'</td></tr>').join('');
+  $('total').innerHTML='<tr><th colspan="5">Итого по оценённым позициям</th><th>'+price(bill.total)+'</th></tr>';
+ }
+ $('types').onclick=e=>{const b=e.target.closest('button');if(b){k.type=+b.dataset.type;render();}};
+ for(const b of document.querySelectorAll('[data-skin]'))b.onclick=()=>{k.material=b.dataset.skin;render();};
+ $('lines').onchange=e=>{
+  const a=e.target;if(!a.dataset.key)return;
+  if(a.value===''||!a.validity.valid)delete custom[a.dataset.key];else custom[a.dataset.key]=a.valueAsNumber;
+  render();
+ };
+ $('waste').onchange=e=>{if(!e.target.validity.valid||!e.target.value)e.target.value=10;render();};
+ $('reset').onclick=()=>{custom={};render();};
+ $('print').onclick=()=>window.print();
+ $('csv').onclick=()=>{
+  const header=['Позиция','Количество','Ед.','В упаковке','Упаковок','Цена упаковки ₽','Итого ₽','Карточка для сравнения'];
+  const rows=[['FORMA','Москва','25.12.2026',K.options[k.type].name,k.material,k.color,'Запас '+reserve()+'%'],header,...bill.rows.map(p=>[p.name,p.qty,p.unit,p.pack,p.packs,p.priced?p.price:'',p.total??'',p.url]),['Итого по оценённым позициям','','','','','',bill.total],[$('safety').textContent],[$('notes').lastElementChild.textContent]];
+  const csv=rows.map(row=>row.map(v=>'"'+(typeof v==='number'?v.toFixed(3).replace(/\.?0+$/,'').replace('.',','):v.replaceAll('"','""'))+'"').join(';')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='FORMA-'+k.material+'-'+(k.type+1)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+ };
+ render();
+})();

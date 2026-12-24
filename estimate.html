@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FORMA · Смета материалов</title>
+<link rel="stylesheet" href="theme.css?v=blue-1"><script src="theme.js?v=blue-1"></script>
+<link rel="stylesheet" href="suspension-view.css?v=kit1">
+<style>
+body{font-variant-numeric:tabular-nums}main{max-width:1160px;margin:0 auto;padding:32px 28px 60px}h1{font-size:clamp(28px,4vw,48px);font-weight:500;letter-spacing:-.04em;margin:8px 0}
+#lead{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}#lead p,#notes,#basis,small{color:var(--muted)}
+#estimate{font-size:32px;font-weight:600;letter-spacing:-1px;line-height:1.3}
+#types{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 10px}
+#types button{text-align:left;padding:14px 18px;font-size:14px}
+#types strong{display:block;font-size:22px;letter-spacing:-.6px;margin-top:3px}
+#knobs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:20px 0 14px;font-size:14px}#knobs a{margin-right:auto}
+input[type=number]{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:6px;max-width:96px;font:inherit;padding:7px;text-align:right}
+#knobs input{width:64px}#list{border-radius:10px;background:var(--surface);border:1px solid var(--line);overflow:auto}
+table{min-width:770px;font-size:14px}td,th{padding:10px 12px;font-weight:400}thead th{font-size:13px;font-weight:600;background:var(--paper)}td:last-child{font-weight:600}
+td:not(:first-child){white-space:nowrap}td:first-child{width:38%}td small,td a{display:block}td a{font-weight:500}
+tfoot th{font-weight:600;font-size:15px}tr:last-child th{border-bottom:0}
+summary{cursor:pointer;font-weight:600}details{padding:15px 0;border-bottom:1px solid var(--line)}
+#all{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:15px;font-size:13px;margin:16px 0}
+#all a{display:flex;flex-direction:column;justify-content:space-between;background:var(--surface);padding:14px;border:1px solid var(--line);border-radius:8px}
+#notes,#basis{font-size:13px;margin-top:12px}#basis b{color:var(--ink)}#notes p{margin:8px 0}
+#basis{line-height:1.6}#lead small{display:block}#project{font-size:12px;color:var(--muted);letter-spacing:1.3px;text-transform:uppercase}
+.notice{font-size:13px}
+@media(max-width:720px){main{padding:18px 12px}#types{gap:4px}#types button{padding:9px;font-size:12px}#types strong{font-size:16px}#knobs a{width:100%}}
+@media print{body{color:black;background:white}main{padding:0}header,#knobs,details{display:none}table{min-width:0;font-size:10px}td,th{padding:4px}#list{overflow:visible}#types button{font-size:10px;padding:4px}#types strong{font-size:13px}#types button[aria-pressed=true]{color:black;border:2px solid black}input[type=number]{border:0;width:66px;padding:0}#notes{font-size:11px}}
+</style></head>
+<body><header><a class="wordmark" href="index.html">FORMA<span>.</span></a><span class="crumb">Конструкция &nbsp; / &nbsp; Материалы</span><a id="back" href="ceiling-original.html#mounts">К модели потолка</a></header>
+<main id="bill"><div id="project"></div>
+<div id="lead"><div><h1>Смета материалов</h1><p>Москва · 25 декабря 2026 · 6 подвесов</p></div><div><small>Итого по оценённым позициям</small><div id="estimate" aria-live="polite"></div></div></div>
+<div class="notice" id="safety"></div>
+<div id="types" aria-label="Варианты нижнего крепления"></div>
+<div id="basis"></div>
+<div id="knobs"><a id="hardware" target="_blank" rel="noopener">Узел 3D ↗</a><button data-skin="pla">PLA</button><button data-skin="paper">Бумага</button>
+<label>Запас <input id="waste" type="number" value="10" min="0" max="100"> %</label><button id="reset">Вернуть цены</button><button id="csv">Скачать CSV</button><button id="print">Печать</button></div>
+<div id="list"><table><thead><tr><th>Материал и продавец</th><th>Расход с запасом</th><th>В упаковке</th><th>Упаковок</th><th>₽ / уп.</th><th>Сумма, ₽</th></tr></thead><tbody id="lines"></tbody><tfoot id="total"></tfoot></table></div>
+<div id="notes">
+<p>Снимок проекта при открытии. Расход филамента, листов, троса и профиля включает выбранный запас. Штучный крепёж принят без запаса. Цены за целые упаковки можно изменить в таблице. Правки действуют до закрытия или обновления страницы. Цены и наличие зависят от продавца, адреса и скидок. Цвет PLA оценён по белому филаменту.</p>
+<p>На каждом конце троса условно приняты петля с коушем и втулкой, разъёмное звено и обушок с четырьмя винтами, шайбами и гайками. Сверху всегда D-скоба. Выбранный вариант применяется к шести нижним узлам. Винты 70 мм и 40 мм — кандидаты для верхнего и нижнего узлов. Диаметры отверстий, положение гаек, совместимость коушей, вилок, опрессовки и геометрию необходимо сверить по чертежам.</p>
+<p>Профиль оценён по общей длине в пересчёте на комплекты из пяти отрезков по 1,8 м. Раскладка стыков не разработана. Трос учтён по оси между опорами, точный раскрой с учётом длины арматуры и заделок не выполнен. Бумага — эквивалент по площади без раскладки развёрток. Это ориентир для сравнения.</p>
+<p><b>В сумму не входят</b> верхние балки с тягами и лотком, анкеры и пластины крепления к перекрытию, боковые и страховочные связи, усиления от смятия, стыки, соединители ячеек, клей, электрика, светильники, расходники печати, опрессовка, испытания, доставка и работы. Количество и стоимость этих позиций требуют проекта.</p>
+</div>
+<details><summary>Все 14 предложений на Ozon и Wildberries</summary><div id="all"></div></details>
+</main><p id="error" hidden>Параметры недоступны. Откройте смету из вкладки «Подвесы».</p>
+<script src="room-model.js?v=mounts1"></script><script src="ceiling-design.js?v=lamps2"></script><script src="ceiling-edit-geometry.js?v=lamps1"></script>
+<script src="suspension.js?v=kit1"></script><script src="loads.js?v=kit1"></script><script src="rigging.js?v=kit1"></script><script src="parts-catalog.js?v=kit1"></script><script src="estimate.js?v=kit1"></script>
+</body></html>

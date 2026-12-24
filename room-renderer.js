@@ -13,6 +13,7 @@ void main(){
 varying vec3 world, tint, surface;
 uniform sampler2D grainMap, spots;
 uniform bool selective;
+uniform vec4 sheet;
 uniform vec3 room, eye, lamp;
 uniform vec4 windows;
 uniform vec4 lighting;
@@ -82,7 +83,9 @@ void main(){
   vec3 lit=lamp*(.46+.76*a)*(.55+.45*tint.r);
   col=(paper*(1.-.67*glow)+lit*glow)*edgeShade;
   if(m==2.)col+=lamp*glow*.105;
-  col+=fibre*finish;
+  col*=mix(vec3(1.),sheet.rgb,1.-glow*(.17+.28*sheet.a));
+  float layer=.014*sin(p.y*2600.)*(1.-sheet.a);
+  col+=finish*(fibre*(.15+.85*sheet.a)+layer);
  }else if(m==3.){
   // Window reflections use the reflected view ray and planes of the room.
   vec3 reflected=vec3(-ray.x,ray.yz);
@@ -205,6 +208,8 @@ void main(){
   this.textured=r.textures;
   updateSpots(centers);
   gl.uniform1i(uniform('spots'),1);
+  const hue=root.FormaKit?root.FormaKit.rgb(s.kit):[1,1,1];
+  gl.uniform4f(uniform('sheet'),...hue,s.kit?.material==='pla'?0:1);
   gl.uniform1i(uniform('selective'),s.selective?1:0);
   gl.uniform1i(uniform('cutaway'),r.cutaway?1:0);
   gl.uniform3f(uniform('eye'),...eye(camera));gl.uniform3f(uniform('room'),r.width/2,r.length/2,r.height);

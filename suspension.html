@@ -5,13 +5,14 @@
 <title>FORMA · Узел подвеса</title>
 <meta name="theme-color" content="#f1f5fb">
 <link rel="stylesheet" href="theme.css?v=blue-1">
-<link rel="stylesheet" href="suspension-view.css?v=1">
+<link rel="stylesheet" href="suspension-view.css?v=kit1">
 <script src="theme.js?v=blue-1"></script>
 <script defer src="room-model.js?v=mounts1"></script>
 <script defer src="ceiling-design.js?v=lamps2"></script>
 <script defer src="ceiling-edit-geometry.js?v=lamps1"></script>
-<script defer src="suspension.js?v=1"></script>
-<script defer src="suspension-view.js?v=2"></script>
+<script defer src="suspension.js?v=kit1"></script>
+<script defer src="loads.js?v=kit1"></script><script defer src="rigging.js?v=kit1"></script>
+<script defer src="metal.js?v=kit1"></script><script defer src="suspension-view.js?v=kit1"></script>
 </head>
 <body class="joint-sheet">
 <header><a class="wordmark" href="index.html">FORMA<span>.</span></a><span class="crumb">Конструкция &nbsp; / &nbsp; Подвесы</span>
@@ -19,11 +20,11 @@
 <main id="sheet">
 <section class="drawing" aria-label="Интерактивная аксонометрия">
  <nav id="views" aria-label="Участок подвеса">
-  <button data-view="full">Весь подвес</button><button data-view="top">У плиты</button>
-  <button data-view="rail">У лотка</button><button data-view="edge">У рамы</button>
+  <button data-view="hardware">У рамы · 3D</button><button data-view="terminal">У лотка · 3D</button><button data-view="full">Весь подвес</button><button data-view="top">У плиты</button>
+  <button data-view="rail">Тяга</button><button data-view="edge">Ось</button>
  </nav>
  <div id="viewport">
-  <svg id="figure" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Схема подвеса в 3D. Вращайте стрелками, масштаб меняется плюсом и минусом, Home возвращает исходный вид." tabindex="0"></svg>
+  <canvas id="metal" aria-hidden="true" hidden></canvas><svg id="figure" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Схема подвеса в 3D. Вращайте стрелками, масштаб меняется плюсом и минусом, Home возвращает исходный вид." tabindex="0"></svg>
  </div>
  <div class="foot">
   <button aria-pressed="false" id="explode">Разнести детали</button>
@@ -35,9 +36,10 @@
  <div id="model"></div>
  <h1>Подвес <span id="code"></span></h1>
  <nav id="positions" aria-label="Номер подвеса"></nav>
- <h2 id="caption"></h2>
+ <nav id="variants" aria-label="Варианты крепления к раме"></nav><div id="effort"></div><h2 id="caption"></h2>
  <p id="description"></p>
- <dl id="values"></dl>
+ <dl id="values"></dl><div id="option"></div>
+ <a id="purchase" class="other" target="_blank" rel="noopener">Открыть смету материалов ↗</a>
  <section class="coordinates">
   <h2>Координаты, мм</h2>
   <table><thead><tr><th>Точка</th><th>X</th><th>Y</th><th>Z</th></tr></thead><tbody id="xyz"></tbody></table>
