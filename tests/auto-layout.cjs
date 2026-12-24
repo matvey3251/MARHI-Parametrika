@@ -39,6 +39,10 @@ for(const name of ['ceiling-original.html','ceiling-recesses-down.html']){
   for(const n of S.nodes(q)){assert.equal(n.angle,0);assert.equal(n.lower[2],n.upper[2]);}
   closed(K.perimeterFaces(q.corners));closed(S.struts(q));
  }
+ const edge=K.clean({auto:false,vertical:true,points:[[0,.18,0],[1,.18,0],[0,.82,0],[1,.82,0]],rises:[.075,0,0,0]});
+ assert.equal(A.check({...state,kit:edge}),'');
+ const flat=K.clean({...edge,rises:[],points:[[0,.2,0],[0,.5,0],[0,.8,0]]});
+ assert.ok(A.check({...state,kit:flat}));
  const d=S.snapshot(state),points=d.points.map(p=>p.slice()),idx=points.findIndex(S.inside);
  const manual=K.clean({...state.kit,auto:false,vertical:true,points,rises:points.map((_,i)=>i===idx?.09:0)});
  const raised=S.snapshot({...state,kit:manual});

@@ -15,7 +15,7 @@
  const base='ceiling-'+(data.recess?'recesses-down':'original')+'.html#mounts';
  $('back').href=base;
  $('model').textContent=(data.recess?'Ниши':'Выступы')+'  /  '+(location.hash?'Из проекта':'Базовая модель');
- const L=(i,v=part)=>S.href(i,data,v).replace('#',exploded?'&spread=1&rev=balance1#':'&rev=balance1#');
+ const L=(i,v=part)=>S.href(i,data,v).replace('#',exploded?'&spread=1&rev=balance2#':'&rev=balance2#');
  K.options.forEach((o,i)=>{
   const button=document.createElement('button');button.textContent=o.short;button.title=o.name;
   button.onclick=()=>{if(data.points){data.points[id][2]=i;nodes[id].type=i;}else kit.type=i;part='hardware';update();};

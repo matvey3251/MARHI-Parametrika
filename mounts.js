@@ -11,6 +11,8 @@
   const inspector=document.createElement('div');inspector.className='sl-inspector';
   inspector.innerHTML='<b></b><button type="button">У рамы</button><button type="button">У лотка</button><a>Схема 3D</a><button type="button">Вся модель</button>';
   stage.append(inspector);inspector.hidden=true;
+  const notice=document.createElement('button');notice.type='button';notice.className='sl-notice';
+  notice.title='Проверить схему в разделе «Подвесы»';notice.onclick=()=>tab.click();stage.append(notice);
   const [cap,lower,upper,detail,full]=inspector.children;
   let saved=null,nodes=[],data,zoom='',groups=[],drag=null,signature='',prior='';
   const ops={zoom:()=>{if(zoom)enter();else inspect('lower');},fit:()=>enter(),zoomed:()=>!!zoom,after:()=>{if(zoom)inspect(zoom);}};
@@ -69,7 +71,8 @@
    tools.querySelector('b').textContent='T'+(n.id+1)+' · '+FormaKit.options[n.type].short;
    reset.setAttribute('aria-pressed',String(state.kit.auto));
    inspectLink.href=S.href(n.id,data,'hardware');
-   if(!drag)message('Тяните за центр или за стрелку. '+(state.kit.auto?'После сдвига включится ручной режим.':'Ручное размещение.'));
+   if(!drag&&rig.issue)message(rig.issue,true);
+   else if(!drag)message('Тяните за центр или за стрелку. '+(state.kit.auto?'После сдвига включится ручной режим.':'Ручное размещение.'));
   }
   // Recover the world displacement by inverting the actual projection at the
   // handle, including the orthographic workspace and the perspective room.
@@ -179,6 +182,8 @@
    update();
    const focused=!!stage.dataset.mountView,visible=state.cables&&view!=='photo'&&!stage.dataset.lampView&&!stage.classList.contains('editing-plan')&&
     (focused||view==='plan'||!state.room?.enabled||!RoomRenderer.cleanView);
+   notice.hidden=focused||!visible||!rig.issue;
+   if(!notice.hidden)notice.textContent='Подвесы · '+rig.issue;
    inspector.hidden=!focused||!zoom||!visible;
    if(!inspector.hidden){
     const id=editor.index;cap.textContent='T'+(id+1)+' · '+(zoom==='upper'?'Скоба':FormaKit.options[editor.type].short);

@@ -59,8 +59,9 @@
   let perimeter=0,cable=0;
   const spans=d.corners.map((a,i)=>[a,d.corners[(i+1)%4]]);
   for(const [a,b] of spans.concat(S.braces(d))){
-   const length=dist(a,b);perimeter+=length;
-   for(let j=0;j<(preview?1:40);j++)add('frame',mid(a,b,preview?.5:(j+.5)/40),length*lineMass/(preview?1:40));
+   const end=(a[0]===b[0]&&a[2]===b[2]&&b[1]-a[1]>.025)?[b[0],b[1]-.025,b[2]]:b;
+   const length=dist(a,end);perimeter+=length;
+   for(let j=0;j<(preview?1:40);j++)add('frame',mid(a,end,preview?.5:(j+.5)/40),length*lineMass/(preview?1:40));
   }
   if(!k.uniform)for(const e of groups?.faces||unpack(t.a))add('skin',e.p,e.q*skinRate);
   for(const e of groups?.grid||unpack(t.b))add('grid',e.p,e.q*t.mm*1.24);

@@ -24,11 +24,16 @@
  function clash(d,lamps){
   const issue=S.check(d);if(issue)return issue;
   const ns=S.nodes(d),braces=S.braces(d);
+  const feet=S.braces({...d,rises:[]}).filter(([a,b])=>dist(a,b)<1e-5);
+  const area=ns.some((n,i)=>ns.slice(i+1).some(m=>ns.some(p=>
+   Math.abs((n.lower[0]-m.lower[0])*(p.lower[2]-m.lower[2])-(p.lower[0]-m.lower[0])*(n.lower[2]-m.lower[2]))>1e-5)));
+  if(!area)return 'Для пространственной схемы нужны хотя бы три точки вне одной прямой.';
   for(const n of ns){
    const {id,lower:a,upper:b}=n;
    const near=d.rises?.[id] ? .125:.055;
-   if(!n.inner&&braces.some(([c,e])=>dist(c,e)<1e-5&&dist(c,a)<near&&c[1]<a[1]+.03))return 'Под площадкой T'+(id+1)+' проходит стойка.';
+   if(!n.inner&&feet.some(([c])=>dist(c,a)<near))return 'Под площадкой T'+(id+1)+' проходит стойка.';
    if(n.inner&&Math.min(...n.axis.map(p=>dist(p,a)))<near)return 'Площадка слишком близко к стойке.';
+   if(Math.abs(b[2])+.115>d.r.length/2)return 'Верхний профиль выступает за границы помещения.';
    // Adjacent upper rails are 230 mm long. Plan overlap is not allowed.
    for(const m of ns.slice(id+1)){
     if(Math.abs(b[0]-m.upper[0])<.082&&Math.abs(b[2]-m.upper[2])<.232)return 'Пересекаются верхние площадки.';
@@ -134,6 +139,24 @@
      }
     }
     test(list);
+   }
+  }
+  // Refine one station at a time around the best grid. Preserve shared
+  // crossbars, but let left/right and front/back overhangs differ.
+  let current=choices.reduce((a,b)=>!a||a.score>b.score?b:a,null);
+  if(current)for(const step of [.04,.013]){
+   for(const station of [...new Set(current.points.map(p=>p[1]))]){
+    const initial=current.points,offset=step*width/Math.max(.01,length);
+    for(const [du,dv] of [[0,offset],[0,-offset],[step,0],[-step,0]]){
+     const shifted=initial.map(([u,v,type])=>{
+      if(v!==station)return [u,v,type];
+      return [u===1||u===0?u:round(u+du),round(v+dv),type];
+     });
+     if(!S.validPoints(shifted))continue;
+     const before=choices.length;
+     test(shifted);
+     if(choices.length>before&&choices[before].score<current.score)current=choices[before];
+    }
    }
   }
   choices.sort((a,b)=>a.score-b.score);

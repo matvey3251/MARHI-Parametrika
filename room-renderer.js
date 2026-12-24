@@ -101,6 +101,19 @@ void main(){
   col=(base*(1.-power*.56)+lit*power)*edgeShade;
   col+=day*sheen*optics.z;
   col*=1.+pattern*finish;
+ }else if(m==17.){
+  // Brushed aluminium. Use each tube face normal, not one constant
+  // colour for all three visible faces of the rail and its supports.
+  vec3 n=tint/max(.0001,length(tint));
+  if(dot(n,ray)>0.)n=-n;
+  vec3 ref=reflect(ray,n);
+  float sky=.5+.5*n.y;
+  float edge=pow(1.-clamp(-dot(ray,n),0.,1.),3.);
+  float key=.5+.5*dot(n,normalize(vec3(-.72,.8,.42)));
+  float bands=.5+.5*sin(ref.y*10.+ref.x*2.7+.2);
+  float grain=(noise2(vec2((p.x+p.z)*220.,p.y*2450.))-.5)*.032;
+  float shine=.25+.23*sky+.24*key+.11*bands+.15*edge+grain*finish;
+  col=shine*vec3(.88,.96,1.04)+vec3(.065,.055,.05)*day+.018*glow*lamp;
  }else if(m==3.){
   // Window reflections use the reflected view ray and planes of the room.
   vec3 reflected=vec3(-ray.x,ray.yz);
@@ -191,7 +204,7 @@ void main(){
    this.parallel=view==='mounts';
    const enabled=(!!s.room?.enabled&&view==='model')||(this.studio&&!!root.FormaMetal&&s.cables);if(enabled&&!attempted)initialise(stage);this.active=enabled&&!!gl&&!error.includes('Контекст');if(canvas)canvas.style.display=this.active?'block':'none';return this.active;},status:()=>({ready:!!gl,textured:api.textured,error}),eye};
  function color(face,s){if(face.opacity<1)return face.color||[1,1,1];if(face.room){const [a,b,c]=face.v,u=b.map((v,i)=>v-a[i]),v=c.map((q,i)=>q-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1,k=.86+.14*Math.abs((n[0]*.3+n[1]*.8+n[2]*.4)/l);return(face.color||[1,1,1]).map(v=>v*k);}
-  if(face.kind===3)return [.48,.55,.63];if(face.kind===2)return [.51,.57,.66];const [a,b,c]=face.v.map(p=>CeilingEdit.warp(p,s)),u=b.map((v,i)=>v-a[i]),v=c.map((q,i)=>q-a[i]);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];if(n[1]>0)n=n.map(v=>-v);const len=Math.hypot(...n)||1,az=s.lightDirection*Math.PI/180,el=s.lightElevation*Math.PI/180,L=[Math.cos(az)*Math.cos(el),-Math.sin(el),Math.sin(az)*Math.cos(el)],dot=n.reduce((sum,v,i)=>sum+v/len*L[i],0),lit=Math.max(0,(dot+s.shadowSoftness)/(1+s.shadowSoftness)),occlusion=face.kind?.16*(1-s.shadowSoftness):0,shade=(255-s.shadowStrength*(155*(1-lit)+65*occlusion))/255;return[shade,n[0]/len,n[2]/len];}
+  if(face.kind===2)return [.51,.57,.66];const [a,b,c]=face.v.map(p=>CeilingEdit.warp(p,s)),u=b.map((v,i)=>v-a[i]),v=c.map((q,i)=>q-a[i]);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];if(face.kind===3){const scale=Math.hypot(...n)||1;return n.map(v=>v/scale);}if(n[1]>0)n=n.map(v=>-v);const len=Math.hypot(...n)||1,az=s.lightDirection*Math.PI/180,el=s.lightElevation*Math.PI/180,L=[Math.cos(az)*Math.cos(el),-Math.sin(el),Math.sin(az)*Math.cos(el)],dot=n.reduce((sum,v,i)=>sum+v/len*L[i],0),lit=Math.max(0,(dot+s.shadowSoftness)/(1+s.shadowSoftness)),occlusion=face.kind?.16*(1-s.shadowSoftness):0,shade=(255-s.shadowStrength*(155*(1-lit)+65*occlusion))/255;return[shade,n[0]/len,n[2]/len];}
  function triangles(faces){return faces.flatMap(f=>Array.from({length:f.v.length-2},(_,i)=>({...f,v:[f.v[0],f.v[i+1],f.v[i+2]],fold:f.kind===0?(i===0?[0,0,1]:[0,1,1]):null,texture:false})));}
  const materials={glass:3,floor:4,ceiling:5,panel:6,door:7,wall:8,bench:9,picture:10,seat:11,strip:12,bulb:16,socket:13};
  function lamp(k){
@@ -250,7 +263,7 @@ void main(){
   function data(faces){
    const out=[];
    for(const f of faces){
-    const rgb=color(f,s),id=f.room?(materials[f.material]||13):f.kind===0?1:f.kind===1?2:13;
+    const rgb=color(f,s),id=f.room?(materials[f.material]||13):f.kind===0?1:f.kind===1?2:f.kind===3?17:13;
     for(let index=0;index<f.v.length;index++){
      const p=f.v[index],world=f.room?p:CeilingEdit.warp(p,s);
      const fold=f.fold?.[index]??(id===2?1:0);
