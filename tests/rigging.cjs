@@ -12,6 +12,14 @@ for(const name of ['ceiling-original.html','ceiling-recesses-down.html']){
  const groups={faces:K.surface(skin,p=>E.warp(p,state)),grid:[],lamps:[]};
  const d=S.snapshot(state,name.includes('recesses'));
  const results=[];
+ assert.deepEqual(K.perimeterFaces(d.corners).every(face=>face.v.every(p=>p.room&&p.every(Number.isFinite))),true);
+ assert.equal(K.take(groups,state.kit,1.5).a[0],K.example().take.a[0]);
+ require('../metal.js');
+ for(const type of [0,1,2])for(const exploded of [false,true]){
+   const n=S.nodes(d)[type];
+   const mesh=globalThis.FormaMetal.make(n,{type,tube:2},false,exploded);
+   assert.ok(mesh.labels.length>=8&&mesh.mesh.length>10000&&mesh.mesh.every(Number.isFinite));
+ }
  for(const material of ['pla','paper'])for(const type of [0,1,2]){
    api.setKit({...state.kit,type,material,color:'#553322'});
    d.take=K.take(groups,state.kit,state.frameThickness);

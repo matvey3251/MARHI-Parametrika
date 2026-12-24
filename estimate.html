@@ -15,7 +15,7 @@ body{font-variant-numeric:tabular-nums}main{max-width:1160px;margin:0 auto;paddi
 input[type=number]{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:6px;max-width:96px;font:inherit;padding:7px;text-align:right}
 #knobs input{width:64px}#list{border-radius:10px;background:var(--surface);border:1px solid var(--line);overflow:auto}
 table{min-width:770px;font-size:14px}td,th{padding:10px 12px;font-weight:400}thead th{font-size:13px;font-weight:600;background:var(--paper)}td:last-child{font-weight:600}
-td:not(:first-child){white-space:nowrap}td:first-child{width:38%}td small,td a{display:block}td a{font-weight:500}
+td:not(:first-child){white-space:nowrap}td:first-child{width:38%;text-align:left}td small,td a{display:block}td a{font-weight:500}
 tfoot th{font-weight:600;font-size:15px}tr:last-child th{border-bottom:0}
 summary{cursor:pointer;font-weight:600}details{padding:15px 0;border-bottom:1px solid var(--line)}
 #all{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:15px;font-size:13px;margin:16px 0}
@@ -34,7 +34,7 @@ summary{cursor:pointer;font-weight:600}details{padding:15px 0;border-bottom:1px 
 <div id="basis"></div>
 <div id="knobs"><a id="hardware" target="_blank" rel="noopener">Узел 3D ↗</a><button data-skin="pla">PLA</button><button data-skin="paper">Бумага</button>
 <label>Запас <input id="waste" type="number" value="10" min="0" max="100"> %</label><button id="reset">Вернуть цены</button><button id="csv">Скачать CSV</button><button id="print">Печать</button></div>
-<div id="list"><table><thead><tr><th>Материал и продавец</th><th>Расход с запасом</th><th>В упаковке</th><th>Упаковок</th><th>₽ / уп.</th><th>Сумма, ₽</th></tr></thead><tbody id="lines"></tbody><tfoot id="total"></tfoot></table></div>
+<div id="list"><table><thead><tr><th>Материал и площадка</th><th>Расход с запасом</th><th>В упаковке</th><th>Упаковок</th><th>₽ / уп.</th><th>Сумма, ₽</th></tr></thead><tbody id="lines"></tbody><tfoot id="total"></tfoot></table></div>
 <div id="notes">
 <p>Снимок проекта при открытии. Расход филамента, листов, троса и профиля включает выбранный запас. Штучный крепёж принят без запаса. Цены за целые упаковки можно изменить в таблице. Правки действуют до закрытия или обновления страницы. Цены и наличие зависят от продавца, адреса и скидок. Цвет PLA оценён по белому филаменту.</p>
 <p>На каждом конце троса условно приняты петля с коушем и втулкой, разъёмное звено и обушок с четырьмя винтами, шайбами и гайками. Сверху всегда D-скоба. Выбранный вариант применяется к шести нижним узлам. Винты 70 мм и 40 мм — кандидаты для верхнего и нижнего узлов. Диаметры отверстий, положение гаек, совместимость коушей, вилок, опрессовки и геометрию необходимо сверить по чертежам.</p>

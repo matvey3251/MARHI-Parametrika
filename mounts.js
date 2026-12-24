@@ -62,7 +62,7 @@
    for(const {id,button,tag,station,targets} of groups){
     const p=points[id];station.textContent=mm(p.top[2]);
     button.href=tag.href=S.href(id,d,'hardware');targets[0].href=S.href(id,d,'top');
-    targets[1].href=S.href(id,d,'rail');targets[2].href=S.href(id,d,'hardware');
+    targets[1].href=S.href(id,d,'terminal');targets[2].href=S.href(id,d,'hardware');
     button.title='T'+(id+1)+' · длина по оси '+mm(p.length)+' мм · открыть в 3D ↗';
    }
    highlight(active);
@@ -90,11 +90,11 @@
     if(tag.hidden)continue;
     const other=projection(S.fixed(points[id^1].top));
     const sign=Math.abs(coords[0][0]-other[0])<1?(id%2?1:-1):coords[0][0]<other[0]?-1:1;
-    let tx=Math.min(W-50,Math.max(50,x+sign*(W>650?52:32))),ty=Math.min(H-28,Math.max(24,y-36));
-    for(let n=0;n<12&&taken.some(([a,b])=>Math.abs(a-tx)<(W>650?98:49)&&Math.abs(b-ty)<36);n++){
+    let tx=Math.min(W-50,Math.max(50,x+sign*(W>560?52:32))),ty=Math.min(H-28,Math.max(24,y-36));
+    for(let n=0;n<12&&taken.some(([a,b])=>Math.abs(a-tx)<(W>560?98:49)&&Math.abs(b-ty)<36);n++){
      ty+=ty<y? -36:36;
      if(ty<20)ty=y+40;
-     if(ty>H-20){ty=24;tx=Math.max(22,Math.min(W-22,tx+sign*48));}
+     if(ty>H-rig.inset()-20){ty=24;tx=Math.max(22,Math.min(W-22,tx+sign*48));}
     }
     taken.push([tx,ty]);position(tag,tx,ty);
     leader.style.width=Math.hypot(tx-x,ty-y)+'px';

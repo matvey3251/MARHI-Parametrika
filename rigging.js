@@ -116,6 +116,24 @@
   d.take={k:clean(),a:[37.05425973,-.00049786,2.8461211,-.01016753],b:[0,0,0,0],l:[0,0,0,0],mm:1.5};
   return d;
  }
- root.FormaKit={example,options,clean,surface,take,read,run,diagrams,bill,fmt,rgb,tint};
+ // Nominal perimeter tube, shown only in the suspension study.
+ function perimeterFaces(corners){
+  const out=[];
+  for(const [i,p] of corners.entries()){
+   const q=corners[(i+1)%4],len=Math.hypot(q[0]-p[0],q[2]-p[2]);
+   if(len<.001)continue;
+   const normal=[(p[2]-q[2])*.02/len,0,(q[0]-p[0])*.02/len];
+   const corner=(at,side,h)=>S.fixed(at.map((v,j)=>v+normal[j]*side+(j===1?h:0)));
+   const ring=t=>{const a=mid(p,q,t);return [corner(a,-1,0),corner(a,1,0),corner(a,1,-.025),corner(a,-1,-.025)];};
+   const steps=Math.ceil(len/.3);let u=ring(0);
+   for(let j=1;j<=steps;j++){
+    const v=ring(j/steps);
+    for(let s=0;s<4;s++)out.push({kind:3,supportTone:['#9eafbf','#566c82','#445467','#637c90'][s],v:[u[s],u[(s+1)%4],v[(s+1)%4],v[s]]});
+    u=v;
+   }
+  }
+  return out;
+ }
+ root.FormaKit={perimeterFaces,example,options,clean,surface,take,read,run,diagrams,bill,fmt,rgb,tint};
  if(typeof module!=='undefined')module.exports=root.FormaKit;
 })(globalThis);
