@@ -58,7 +58,7 @@
   box(w-.08,h-.12,-l,w-.02,h-.08,l,'strip',[1,.92,.72],'right');
   box(w-.49,.46,-1.89,w-.075,.523,1.89,'seat',[.61,.54,.44],'right');
   box(w-.5,.4,-1.9,w-.07,.46,1.9,'bench',[.69,.67,.61],'right',false);for(const z of [-1.6,1.6])box(w-.44,0,z,w-.13,.4,z+.055,'bench-base',[.32,.37,.38],'right',false);
-  for(const p of supportParts(r,supportSpan,visible))box(...p.lo,...p.hi,p.key==='beam'?'beam':'metal',p.color,'',false);
+  for(const p of visible===null?[]:supportParts(r,supportSpan,visible))box(...p.lo,...p.hi,p.key==='beam'?'beam':'metal',p.color,'',false);
 
   return faces;
  }

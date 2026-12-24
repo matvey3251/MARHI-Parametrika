@@ -5,12 +5,12 @@
  const K=FormaKit,def=K.example();
  const data=location.hash?K.read(location.hash):def;
  const node=params.get('node')||'T1';
- if(!data||!/^T[1-6]$/.test(node)){$('sheet').hidden=true;$('error').hidden=false;return;}
+ if(!data||!/^T[1-9][0-9]?$/.test(node)||Number(node.slice(1))>data.ends.length){$('sheet').hidden=true;$('error').hidden=false;return;}
  const kit=data.take?.k||K.clean();
  const nodes=S.nodes(data),r=data.r,figure=$('figure'),buttons=[...document.querySelectorAll('#views button')];
  const num=(n,d=1)=>Number(n.toFixed(d)).toLocaleString('ru-RU',{maximumFractionDigits:d,useGrouping:false}).replace('-','−');
  const mm=v=>num(v*1000),dim=v=>mm(v)+' мм';
- let id=+node[1]-1,part=buttons.some(b=>b.dataset.view===params.get('view'))?params.get('view'):'top';
+ let id=+node.slice(1)-1,part=buttons.some(b=>b.dataset.view===params.get('view'))?params.get('view'):'top';
  let exploded=params.get('spread')==='1',yaw,pitch,zoom,drag;
  const base='ceiling-'+(data.recess?'recesses-down':'original')+'.html#mounts';
  $('back').href=base;
@@ -18,7 +18,7 @@
  const L=(i,v=part)=>S.href(i,data,v).replace('#',exploded?'&spread=1#':'#');
  K.options.forEach((o,i)=>{
   const button=document.createElement('button');button.textContent=o.short;button.title=o.name;
-  button.onclick=()=>{kit.type=i;part='hardware';update();};
+  button.onclick=()=>{if(data.points){data.points[id][2]=i;nodes[id].type=i;}else kit.type=i;part='hardware';update();};
   $('variants').append(button);
  });
  const slots=nodes.map((_,i)=>{
@@ -27,17 +27,18 @@
   return a;
  });
  function details(){
+  if(data.points)kit.type=data.points[id][2];
   const p=nodes[id],t='T'+(id+1),height=r.height;
   document.title='FORMA · Подвес '+t+' · '+(data.recess?'Ниши':'Выступы');
   $('code').textContent=t;
   const result=data.take?K.run(data):null,v=result?.sol?.rows[id],o=K.options[kit.type];
   [...$('variants').children].forEach((a,i)=>a.setAttribute('aria-pressed',String(i===kit.type)));
-  $('effort').innerHTML=v?'<b>'+num(v.t,2)+' Н · '+t+'</b>V '+num(v.v,2)+' Н &nbsp; H '+num(v.h,2)+' Н · '+num(v.angle)+'°<br>Диапазон по статике '+num(v.tMin,2)+' — '+num(v.tMax,2)+' Н<br>'+(kit.material==='pla'?'PLA':'Бумага')+' · '+num(result.base.mass,2)+' кг · 6 тросов<em>'+(result.base.valid?'':('Условно, нужна боковая связь '+num(Math.hypot(...result.sol.reaction),3)+' Н. '))+'Прочность не подтверждена.</em>':result?result.base.reason:'Для расчёта откройте узел из модели потолка.';
+  $('effort').innerHTML=v?'<b>'+num(v.t,2)+' Н · '+t+'</b>V '+num(v.v,2)+' Н &nbsp; H '+num(v.h,2)+' Н · '+num(v.angle)+'°<br>Диапазон по статике '+num(v.tMin,2)+' — '+num(v.tMax,2)+' Н<br>'+(kit.material==='pla'?'PLA':'Бумага')+' · '+num(result.base.mass,2)+' кг · тросов '+nodes.length+'<em>'+(result.base.valid?'':('Условно, нужна боковая связь '+num(Math.hypot(...result.sol.reaction),3)+' Н. '))+'Прочность не подтверждена.</em>':result?result.base.reason:'Для расчёта откройте узел из модели потолка.';
   $('purchase').hidden=!data.take;
   $('purchase').href='estimate.html#'+S.href(id,data).split('#')[1];
-  $('option').innerHTML='<b>Нижний узел · '+o.name+'</b><p>+ '+o.plus+'</p><p>− '+o.minus+'</p><a target="_blank" rel="noopener" href="'+o.source+'">Аналог конструкции ↗</a><p>Условная геометрия, угол в плоскости тяги. Посадки и отверстия нужно сверить. Смена варианта здесь влияет только на эту вкладку и смету из неё.</p>';
+  $('option').innerHTML='<b>Нижний узел · '+o.name+'</b><p>+ '+o.plus+'</p><p>− '+o.minus+'</p><a rel="noopener" href="'+o.source+'">Аналог конструкции ↗</a><p>Условная геометрия, угол в плоскости тяги. Посадки и отверстия нужно сверить. Смена варианта здесь влияет только на эту страницу и смету из неё.</p>';
   const content={
-   hardware:[o.name+' у рамы','Усилие передаётся от петли троса на металлический обушок и несущую раму. Ячейки из бумаги или PLA не служат точками подвеса.',
+   hardware:[o.name+' у рамы',''+(p.inner?'Подвес на внутренней поперечине. ':'')+'Усилие передаётся от петли троса на металлический обушок и несущую раму. Ячейки из бумаги или PLA не служат точками подвеса.',
     [['Трос с коушем','Ø4 мм'],['Пластина обушка','40 × 35 мм'],['Потайные винты','4 × М5 × 40'],['Шайбы и гайки','по 4 шт.'],['Профиль, мм','40 × 25 × '+num(kit.tube,2)],['Масса узла, оценка',num(kit.fittings[kit.type])+' г']]],
    terminal:['D-скоба под лотком','Общий верхний узел наклонного троса. Опрессованная петля через коуш и скобу соединена с обушком. Для крепления лотка к перекрытию нужен отдельный проект.',
     [['Профиль лотка','50 × 50 мм'],['Винты, эскиз','4 × М5 × 70'],['Шайбы и гайки','по 4 шт.'],['Скоба','6 мм'],['Угол от вертикали',num(p.angle)+'°']]],
@@ -82,7 +83,7 @@
    boxes.push(b);fit.push(...b.faces.flatMap(f=>f.v));return mid(b.lo,b.hi);
   }
   function line(a,b,style){lines.push({a,b,style});fit.push(a,b);}
-  const parts=RoomModel.supportParts(r,data.span).filter(b=>b.row===n.row&&(b.id===id||b.id===null));
+  const parts=S.parts(data).filter(b=>b.key!=='rail'&&(b.id===id||(b.key==='beam'&&Math.abs((b.lo[2]+b.hi[2])/2-z)<.00001)));
   const top=part==='top',rail=part==='rail',full=part==='full',edge=part==='edge';
   if(top||full){
    if(!n.outside){
@@ -110,9 +111,10 @@
    if(key==='foot'&&rail)label('Пластина',c,'r');
   }
   const along=sub(n.lower,n.upper);
-  if(full||rail){
+  if((full||rail)&&data.points){box('rail',[x-.025,3.5,z-.115],[x+.025,3.55,z+.115],'beam');label('Профиль',shift([x,3.525,z+.09],'rail'),'r');}
+  else if(full||rail){
    const z0=Math.max(-data.span/2-.2,z-.21),z1=Math.min(data.span/2+.2,z+.21);
-   const lo=Math.max(-.25,x-.22),hi=Math.min(.25,x+.22);
+   const lo=x-.22,hi=x+.22;
    // Split the crossing into non-overlapping solids at the same elevation.
    box('rail',[x-.025,3.5,z0],[x+.025,3.55,z1],'beam');
    box('rail',[lo,3.5,z-.025],[x-.025,3.55,z+.025],'beam');
@@ -126,7 +128,7 @@
    line(a,b,'rope');
    if(!edge){rings.push(a);if(rail)label('Начало троса',a,'l',true);}
    if(!rail){
-    const c=data.corners[id%2],d=data.corners[3-id%2];
+    const [c,d]=n.axis;
     const trim=p=>add(b,mul(sub(p,n.lower),Math.min(1,.245/(Math.hypot(...sub(p,n.lower))||1))));
     const start=trim(c),end=trim(d);
     line(start,end,'edge');rings.push(b);

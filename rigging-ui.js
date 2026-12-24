@@ -1,4 +1,127 @@
-function installRigging(wrap,overlay,groups){
+function installSlingLayout(host,ops){
+ 'use strict';
+ const S=Suspension,K=FormaKit,f=K.fmt,api=CeilingStudio;
+ host.innerHTML='<div class="sl-step"><strong>Количество</strong><div><button type="button" aria-label="Удалить выбранный подвес" title="Удалить выбранный">−</button><input type="number" aria-label="Количество подвесов" min="1" max="'+S.MAX+'"><button type="button" aria-label="Добавить подвес" title="Добавить точку">+</button></div></div>'+
+ '<div class="sl-presets"><button type="button">По краям</button><button type="button">Сетка</button><button type="button" title="Вернуть исходные 6 подвесов">Сброс</button></div>'+
+ '<svg class="sl-map" viewBox="0 0 300 117" role="group" aria-label="План рамы, позиции подвесов"></svg>'+
+ '<div class="sl-mini">Перетащите точку или нажмите на плане, чтобы переставить выбранную.</div>'+
+ '<div class="sl-edit"><select aria-label="Выбранный подвес"></select><label>Ширина, %<input type="number" min="0" max="100" step="0.1"></label><label>Длина, %<input type="number" min="0" max="100" step="0.1"></label></div>'+
+ '<div class="sl-coords"></div><label class="sl-vertical"><input type="checkbox">Вертикальные тросы</label>'+
+ '<div class="sl-focus"><button type="button">Приблизить узел</button><button type="button">Вся модель</button></div>';
+ const query=s=>host.querySelector(s),map=query('svg'),choice=query('select'),[count,U,V,vertical]=host.querySelectorAll('input');
+ const [minus,plus,edge,grid,reset,closeup,all]=host.querySelectorAll('button');
+ const tint=['#265eaa','#bd621c','#087c78'];
+ let index=0,d,points=[],last='',drag=null;
+ const scale=(value,min,max)=>Math.min(max,Math.max(min,value));
+ const current=()=>S.layout(state);
+ function commit(list,change={}){
+  if(!state.cables)api.setVisibility('cables',true);
+  api.setKit({...state.kit,points:list,...change});ops.after?.();
+ }
+ function select(id){
+  index=scale(id,0,Math.max(0,points.length-1));last='';draw();ops.after?.();
+ }
+ function reorder(n,interior){
+  const was=current(),list=[],add=(u,v)=>list.push([u,v,was[list.length]?.[2]??state.kit.type]);
+  const margin=Math.min(.09,.2/state.length);
+  if(n===1)add(interior?.5:0,.5);
+  else if(interior){
+   const rows=Math.ceil(n/(n>=6?3:2)),n0=Math.floor(n/rows);
+   for(let j=0;j<rows;j++){
+    const m=n0+Number(j<n%rows);
+    for(let i=0;i<m;i++)add((i+.5)/m,(j+.5)/rows);
+   }
+  }else{
+   const half=Math.floor(n/2);
+   if(n===3){add(0,margin);add(1,margin);add(.5,1);}
+   else{
+    for(let i=0;i<half;i++)for(const u of [0,1])add(u,half===1?.5:margin+(1-2*margin)*i/(half-1));
+    if(n%2)add(.5,1);
+   }
+  }
+  index=Math.min(index,n-1);commit(list);
+ }
+ function addPoint(){
+  const list=current();if(list.length>=S.MAX)return;
+  const candidates=[];
+  for(const u of [.5,0,1,.25,.75])for(const v of [.5,.25,.75,.1,.9,.375,.625])candidates.push([u,v]);
+  const dist=p=>Math.min(...list.map(q=>Math.hypot((q[0]-p[0])*state.width,(q[1]-p[1])*state.length)));
+  const next=candidates.sort((a,b)=>dist(b)-dist(a))[0];
+  index=list.length;list.push([...next,state.kit.type]);commit(list);
+ }
+ function removePoint(){const list=current();if(list.length<=1)return;list.splice(index,1);index=Math.min(index,list.length-1);commit(list);}
+ plus.onclick=addPoint;minus.onclick=removePoint;
+ count.onchange=()=>{const n=scale(Math.round(count.valueAsNumber)||points.length,1,S.MAX);count.value=n;if(n!==points.length)reorder(n,false);};
+ edge.onclick=()=>reorder(points.length,false);grid.onclick=()=>reorder(points.length,true);
+ reset.onclick=()=>{index=0;commit(null,{vertical:false});};
+ choice.onchange=()=>select(+choice.value);
+ vertical.onchange=()=>commit(current(),{vertical:vertical.checked});
+ closeup.onclick=()=>ops.zoom(index);all.onclick=()=>ops.fit();
+ function move(u,v){
+  if(!Number.isFinite(u+v)){last='';draw();return;}
+  const list=current();list[index]=[scale(u,0,1),scale(v,0,1),list[index][2]];commit(list);
+ }
+ U.onchange=()=>move(U.valueAsNumber/100,points[index][1]);V.onchange=()=>move(points[index][0],V.valueAsNumber/100);
+ // Same bilinear mapping on the small plan and on the projected surface.
+ function inverse(poly,x,y){
+  let u=.5,v=.5;
+  for(let i=0;i<7;i++){
+   const p=S.at(poly,u,v),q=S.at(poly,u+1,v),r=S.at(poly,u,v+1);
+   const a=q[0]-p[0],b=q[1]-p[1],c=r[0]-p[0],e=r[1]-p[1],den=a*e-b*c;
+   if(Math.abs(den)<.01)return null;
+   u+=((x-p[0])*e-(y-p[1])*c)/den;v+=((y-p[1])*a-(x-p[0])*b)/den;
+  }
+  const snap=(n,zone)=>n<zone?0:n>1-zone?1:Math.round(n*1000)/1000;
+  const near=points.find((p,i)=>i!==index&&Math.abs(v-p[1])<.014);
+  return [snap(u,.055),near?near[1]:snap(v,.018)];
+ }
+ function plan(){
+  const x=d.corners.map(a=>a[0]),z=d.corners.map(a=>a[2]),sx=252/(Math.max(...z)-Math.min(...z)||1),sy=71/(Math.max(...x)-Math.min(...x)||1);
+  return d.corners.map(p=>[24+(p[2]-Math.min(...z))*sx,23+(p[0]-Math.min(...x))*sy]);
+ }
+ function chart(list){
+  const poly=plan(),at=p=>S.at(poly,p[0],p[1]);
+  const body=['<polygon fill="var(--surface)" stroke="#819bb6" stroke-width="2.4" points="'+poly.map(a=>a.join(',')).join(' ')+'"/>'];
+  for(const p of list)if(S.inside(p))body.push('<path d="M'+at([0,p[1]]).join(' ')+' L'+at([1,p[1]]).join(' ')+'" stroke="#8fa9c5" stroke-width="3"/>');
+  for(const id of [...list.keys()].sort((a,b)=>(a===index)-(b===index))){
+   const p=list[id],xy=at(p),r=id===index?13:10;
+   body.push('<g transform="translate('+xy.join(' ')+')" data-pin="'+id+'" style="cursor:grab">'+(id===index?'<circle r="16" stroke="'+tint[p[2]]+'" fill="none" stroke-width="1.5"/>':'')+'<circle r="'+r+'" fill="'+tint[p[2]]+'" stroke="white" stroke-width="1.5"/><text y="3.8" text-anchor="middle" fill="white" font-size="11" font-weight="600">'+(id+1)+'</text></g>');
+  }
+  map.innerHTML=body.join('');
+ }
+ const coords=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse());return inverse(plan(),p.x,p.y);};
+ map.onpointerdown=e=>{
+  if(e.button!==0)return;
+  const pin=e.target.closest('[data-pin]');
+  if(pin)select(+pin.dataset.pin);
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,pin:!!pin};map.setPointerCapture(e.pointerId);e.preventDefault();
+ };
+ map.onpointermove=e=>{if(drag?.id!==e.pointerId)return;const q=coords(e);if(!q)return;
+  const list=current();list[index]=[...q,list[index][2]];chart(list);U.value=(q[0]*100).toFixed(1);V.value=(q[1]*100).toFixed(1);};
+ map.onpointerup=e=>{if(drag?.id!==e.pointerId)return;const changed=!drag.pin||Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4;drag=null;
+  const q=coords(e);if(changed&&q)move(...q);else{last='';draw();}};
+ map.onpointercancel=()=>{drag=null;last='';draw();};
+ function update(data){
+  d=data;points=current();index=scale(index,0,points.length-1);
+  const signature=S.encode(d)+index+JSON.stringify(points);
+  if(last===signature)return;last=signature;
+  count.value=points.length;minus.disabled=points.length<=1;plus.disabled=points.length>=S.MAX;
+  const [u,v,type]=points[index];
+  choice.innerHTML=points.map((p,i)=>'<option value="'+i+'">T'+(i+1)+'</option>').join('');
+  choice.value=index;vertical.checked=!!state.kit.vertical;
+  U.value=+((u*100).toFixed(1));V.value=+((v*100).toFixed(1));chart(points);
+  const p=d.ends[index];
+  query('.sl-coords').textContent=(S.inside(points[index])?'Поперечина':'Периметр')+' · X '+f(p[0]*1000,0)+' · Y '+f(p[2]*1000,0)+' мм';
+  for(const id of ['sling-count','sling-legend']){const el=document.getElementById(id);if(el)el.textContent=points.length+' шт.';}
+  closeup.textContent=ops.zoomed?.()?'Вернуться к виду':'Приблизить T'+(index+1);
+ }
+ function setType(type,every){
+  if(every&&!state.kit.points){api.setKit({...state.kit,type});return;}
+  const list=current();list.forEach((p,i)=>{if(every||i===index)p[2]=type;});commit(list,every?{type}:{});
+ }
+ return {get index(){return index;},get type(){return points[index]?.[2]??0;},update,select,move,inverse,setType,refresh(){last='';}};
+}
+function installRigging(wrap,ops){
  'use strict';
  const K=FormaKit,S=Suspension,f=K.fmt,api=CeilingStudio;
  function el(tag,cls,html=''){const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;}
@@ -6,39 +129,34 @@ function installRigging(wrap,overlay,groups){
  '<div class="kit-colors">'+['#f4f3ef','#dac4a6','#a85a40','#779890','#415879','#272c35'].map(c=>'<button type="button" aria-label="Цвет '+c+'" data-color="'+c+'" style="background:'+c+'"></button>').join('')+'<label title="Свой цвет"><input type="color" aria-label="Свой цвет"><span></span></label></div>';
  const form=el('section','kit-box kit-form','<h3>Материал ячеек</h3>'+pick);
  document.getElementById('geometry').before(form);
- const box=el('section','kit-box','<h3>Материал и цвет</h3>'+pick+
- '<h3>Связь троса с рамой</h3><div class="kit-split">'+K.options.map((o,i)=>'<button type="button" data-type="'+i+'">'+o.short+'</button>').join('')+'</div>'+
- '<div class="kit-why"></div><div class="kit-actions"><a target="_blank" rel="noopener">Узел 3D ↗</a><a target="_blank" rel="noopener">Смета ↗</a></div>'+
- '<div class="kit-weight"></div><div class="kit-status" role="status"></div>'+
+ const box=el('section','kit-box','<div class="sl-host"></div>'+
+ '<h3 class="sl-title">Крепление</h3><div class="kit-split">'+K.options.map((o,i)=>'<button type="button" data-type="'+i+'">'+o.short+'</button>').join('')+'</div>'+
+ '<button class="sl-copy" type="button">Применить ко всем</button><div class="kit-why"></div><div class="kit-actions"><a rel="noopener">Узел 3D ↗</a><a rel="noopener">Смета</a></div>'+
+ '<details class="sl-colors"><summary>Материал и цвет</summary>'+pick+'</details><div class="kit-weight"></div><div class="kit-status" role="status"></div>'+
  '<details><summary>Нагрузки по точкам</summary><div class="kit-loads"></div></details>'+
  '<details><summary>Масса и параметры</summary><div class="kit-mass"></div><div class="kit-fields"></div></details>'+
- '<details><summary>Как устроен расчёт</summary><div class="kit-method">Грани ячеек разбиты на треугольники. Вес приложен в центрах их площадей, включая скрытые для просмотра вставки. PLA считается как сплошной слой по нормали, бумага по граммажу. Это оценка без припусков, клея и поддержек. Толщина расчёта не меняет STL. Решётка ячеек, если включена, из PLA 1240 кг/м³.<p>По периметру принята полая труба 40 × 25 мм, алюминий 2700 кг/м³. Масса метра равна площади сечения, умноженной на плотность. Ячейки передают вес на раму. Трос не закреплён в бумаге или пластике. Вставки, обрешётку и стыки предстоит проверить отдельно.</p><p>Учитывается нижний узел и половина веса каждого троса. Массы фурнитуры и троса ориентировочные. По умолчанию светильники подвешены независимо. Укажите массу, если они опираются на кассету. Верхняя опора и вторая половина веса тросов в эту нагрузку не входят.</p><p>Жёсткая кассета, g = 9,80665 м/с². Суммы сил и моментов равны нулю, тросы работают только на растяжение. При нескольких решениях выбран минимум суммы квадратов натяжений. Диапазон каждой точки показан отдельно. Нужны данные о жёсткости и преднатяжении.</p><p>Q и M показаны по длине всей кассеты от торца по проекции на ось Y. Вес рамы сосредоточен в 40 точках каждой стороны. Это суммарные внутренние усилия на срезе. Для расчёта отдельных профилей требуются жёсткости и схема связей.</p><p>Перед монтажом в общественном здании нужны обследование основания, расчёт верхней опоры, анкеров и стыков, проверка прогиба, устойчивости, возможного отказа троса и пожарных характеристик. По этому эскизу монтировать нельзя.</p><a target="_blank" rel="noopener" href="https://prusament.com/wp-content/uploads/2022/10/PLA_Prusament_TDS_2021_10_EN.pdf#page=2">Плотность PLA ↗</a> · <a target="_blank" rel="noopener" href="https://www.talurit.com/p/ferrules-fittings/t-ferrule-aluminium-turnback/">Опрессовка ↗</a> · <a target="_blank" rel="noopener" href="https://www.consultant.ru/document/cons_doc_LAW_78699/5b8bc18662bfe8fdffa8fbd3e5e97e42d81b2c73/">ФЗ-123, ст. 134 ↗</a></div></details>');
- wrap.before(box);
+ '<details><summary>Как устроен расчёт</summary><div class="kit-method">Грани ячеек разбиты на треугольники. Вес приложен в центрах их площадей, включая скрытые для просмотра вставки. PLA считается как сплошной слой по нормали, бумага по граммажу. Это оценка без припусков, клея и поддержек. Толщина расчёта не меняет STL. Решётка ячеек, если включена, из PLA 1240 кг/м³.<p>По периметру принята полая труба 40 × 25 мм, алюминий 2700 кг/м³. Масса метра равна площади сечения, умноженной на плотность. Ячейки передают вес на раму. Трос не закреплён в бумаге или пластике. Вставки, обрешётку и стыки предстоит проверить отдельно.</p><p>Учитывается нижний узел и половина веса каждого троса. Массы фурнитуры и троса ориентировочные. По умолчанию светильники подвешены независимо. Укажите массу, если они опираются на кассету. Верхняя опора и вторая половина веса тросов в эту нагрузку не входят.</p><p>Жёсткая кассета, g = 9,80665 м/с². Суммы сил и моментов равны нулю, тросы работают только на растяжение. При нескольких решениях выбран минимум суммы квадратов натяжений. Диапазон каждой точки показан отдельно. Нужны данные о жёсткости и преднатяжении.</p><p>Внутренние точки опираются на поперечины со стойками над поверхностью. Их размеры учитываются в длине трубы. Высота определяется самой высокой гранью с дополнительным зазором. Ширину и длину задают в процентах между кромками. Проектные оси верхнего крепления перемещаются вместе с точками. Существующее перекрытие требует отдельной проверки.</p><p>Перед монтажом в общественном здании нужны обследование основания, расчёт верхней опоры, анкеров и стыков, проверка прогиба, устойчивости, возможного отказа троса и пожарных характеристик. По этому эскизу монтировать нельзя.</p><a rel="noopener" href="https://prusament.com/wp-content/uploads/2022/10/PLA_Prusament_TDS_2021_10_EN.pdf#page=2">Плотность PLA ↗</a> · <a rel="noopener" href="https://www.talurit.com/p/ferrules-fittings/t-ferrule-aluminium-turnback/">Опрессовка ↗</a> · <a rel="noopener" href="https://www.consultant.ru/document/cons_doc_LAW_78699/5b8bc18662bfe8fdffa8fbd3e5e97e42d81b2c73/">ФЗ-123, ст. 134 ↗</a></div></details>');
+ wrap.before(box);const editor=installSlingLayout(box.querySelector('.sl-host'),ops);
+ box.querySelector('.sl-copy').onclick=()=>editor.setType(editor.type,true);
  const get=cls=>box.querySelector('.kit-'+cls),actions=get('actions').children;
  const fields=[['wall','Сплошной слой PLA, мм',.1,8],['density','Плотность PLA, кг/м³',500,2500],['gsm','Бумага, г/м²',40,1200],['tube','Стенка трубы, мм',.5,6],['wire','Масса троса, г/м',0,500],['fittings','Нижний узел, г/шт.',0,3000],['lamp','Один светильник, г',0,5000],['extra','Доп. масса, кг',0,500],['limit','Допуск цепи, Н',0,50000]];
  get('fields').innerHTML=fields.map(([name,title,min,max])=>'<label>'+title+'<input type="number" step="any" min="'+min+'" max="'+max+'" data-field="'+name+'"></label>').join('')+
  '<small>Допуск 0 — паспортная рабочая нагрузка неизвестна. Укажите допуск самого слабого элемента для фактического направления тяги. Добавочная масса распределена равномерно.</small><label>Равномерный вес обшивки<input type="checkbox" data-field="uniform"></label>';
  const set=(key,v)=>api.setKit({...state.kit,[key]:v});
  for(const node of [box,form]){
-  node.addEventListener('click',e=>{const a=e.target.dataset;if(a.material)set('material',a.material);if(a.type)set('type',+a.type);if(a.color)set('color',a.color);});
+  node.addEventListener('click',e=>{const a=e.target.dataset;if(a.material)set('material',a.material);if(a.type)editor.setType(+a.type,false);if(a.color)set('color',a.color);});
   node.querySelector('[type=color]').oninput=e=>set('color',e.target.value);
  }
  get('fields').onchange=e=>{
   const name=e.target.dataset.field;
   if(name==='uniform')return set(name,e.target.checked);
   const old=state.kit[name],v=e.target.valueAsNumber;
-  if(!Number.isFinite(v)||!e.target.validity.valid){e.target.value=Array.isArray(old)?old[state.kit.type]:old;return;}
-  if(name==='fittings'){const a=old.slice();a[state.kit.type]=v;set(name,a);}else set(name,v);
+  if(!Number.isFinite(v)||!e.target.validity.valid){e.target.value=Array.isArray(old)?old[editor.type]:old;return;}
+  if(name==='fittings'){const a=old.slice();a[editor.type]=v;set(name,a);}else set(name,v);
  };
- const ribbons=document.createElementNS('http://www.w3.org/2000/svg','svg');
- ribbons.setAttribute('class','kit-ribbons');ribbons.setAttribute('aria-hidden','true');overlay.before(ribbons);
- const dock=el('div','kit-dock','<div class="kit-heading"><div>'+['N','Q','M'].map((l,i)=>'<button type="button" data-plot="'+i+'">'+l+'</button>').join('')+'</div><strong></strong><span></span><button type="button" title="Свернуть или развернуть график" aria-label="Свернуть или развернуть график">−</button></div><div class="kit-graph"></div><div class="kit-note"></div>');
- stage.append(dock);
- let plot,cursor,plan,model,diagram,source,sig,samples,fsig,mode=0,compact=false,previous='';
- for(const ev of ['pointerdown','wheel','dblclick','click'])dock.addEventListener(ev,e=>e.stopPropagation());
- dock.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{if(i===3)compact=!compact;else{mode=i;compact=false;}previous='';draw();});
- function inset(){return compact?66:H<360?103:144;}
+ let model,source,sig,samples,fsig,selected=-1;
  function update(d){
+  editor.update(d);
   const k=K.clean(state.kit),key=S.encode(d)+JSON.stringify([state.frame,state.frameThickness,state.selective,state.bulbs,state.edit]);
   if(source!==faces||fsig!==key){
    source=faces;fsig=key;sig=null;
@@ -47,21 +165,21 @@ function installRigging(wrap,overlay,groups){
    samples={faces:K.surface(faces,warp),grid:state.frame?K.surface(polygons.flatMap(c=>CellLayout.frameTop(c,surfaceY,state)),warp):[],lamps};
   }
   const current=JSON.stringify(k);
-  if(current===sig){d.take=model.areas;return;}
-  d.take=K.take(samples,k,state.frameThickness);model=K.run(d,samples);plan=d.corners;cursor=null;plot=null;
-  sig=current;diagram=K.diagrams(model);previous='';
-  const {sol,base,totals:t,required}=model,o=K.options[k.type];
+  if(current===sig&&selected===editor.index){d.take=model.areas;return;}
+  d.take=K.take(samples,k,state.frameThickness);if(sig!==current)model=K.run(d,samples);selected=editor.index;
+  sig=current;box.querySelector('.sl-title').textContent='Крепление T'+(selected+1);
+  const {sol,base,totals:t,required}=model,o=K.options[editor.type];
   for(const node of [box,form]){
-   for(const b of node.querySelectorAll('button')){const key=Object.keys(b.dataset)[0];b.setAttribute('aria-pressed',String(b.dataset[key]===String(k[key])));}
+   for(const b of node.querySelectorAll('button[data-type],button[data-material],button[data-color]')){const key=Object.keys(b.dataset)[0];b.setAttribute('aria-pressed',String(b.dataset[key]===String(key==='type'?editor.type:k[key])));}
    node.querySelector('input[type=color]').value=k.color;node.querySelector('.kit-colors span').textContent=k.color.toUpperCase();
   }
   for(const input of get('fields').querySelectorAll('input')){
    const key=input.dataset.field;
    input.parentNode.hidden=(key==='wall'||key==='density')&&k.material==='paper'||key==='gsm'&&k.material==='pla';
-   if(key==='uniform')input.checked=k.uniform;else input.value=key==='fittings'?k.fittings[k.type]:k[key];
+   if(key==='uniform')input.checked=k.uniform;else input.value=key==='fittings'?k.fittings[editor.type]:k[key];
   }
   get('why').innerHTML='<div><b>+</b>'+o.plus+'</div><div><b>−</b>'+o.minus+'</div>';
-  actions[0].href=S.href(0,d,'hardware');actions[1].href='estimate.html#'+actions[0].href.split('#')[1];
+  actions[0].textContent='Узел T'+(selected+1)+' · 3D';actions[0].href=S.href(selected,d,'hardware');actions[1].href='estimate.html#'+actions[0].href.split('#')[1];
   get('weight').innerHTML='<div>Расчётная масса<strong>'+f(base.mass,2)+' кг</strong></div><div>Пик N'+(base.valid?'':' · условно')+'<strong>'+f(required,2)+' Н</strong></div>';
   const reaction=sol&&!base.valid?'Условная связь в центре нужна для равновесия. Реакция '+f(Math.hypot(...sol.reaction),3)+' Н. В проекте связи нет. ':base.reason+' ';
   const bound=sol?.rows.reduce((i,j)=>i.tMax>=j.tMax?i:j);
@@ -72,90 +190,5 @@ function installRigging(wrap,overlay,groups){
    '<b>Диапазон N по статике, Н</b>'+sol.rows.map((v,i)=>'<div>T'+(i+1)+' · '+f(v.tMin,2)+' … '+f(v.tMax,2)+(k.limit?' · '+f(100*v.tMax/k.limit)+'% допуска':'')+'</div>').join('')+
    '<p>'+(k.limit?(sol.rows.some(v=>v.tMax>k.limit)?'Возможно превышение допуска. ':'Превышения в этой схеме не выявлено. ')+'Сравнение по верхней границе без коэффициентов.':'Рабочий допуск не задан.')+'</p>':base.reason;
  }
- // Draw the projection of the transverse cut and the signed action on the
- // closer perimeter edge. Bound the SVG size independently of cell count.
- function sectionPlot(){
-  const corners=plan,project=p=>projection(S.fixed(p)),a=project(corners[0]),b=project(corners[1]);
-  const start=a[2]<b[2]?0:1,end=3-start;
-  const at=(i,j,z)=>{
-   const p=corners[i],q=corners[j],u=(z-p[2])/(q[2]-p[2]||1);
-   return p.map((v,k)=>v+u*(q[k]-v));
-  };
-  if(!plot||!diagram.length)return '';
-  const {scale,peak,line,lo,hi}=plot;
-  const shade=mode===1?'#096e94':'#80479a';
-  const basePt=z=>at(start,end,z);
-  const xz=pt=>{const p=basePt(pt[0]);p[1]+=.55*pt[mode]/scale;return project(p);};
-  const u=project(basePt(lo)),v=project(basePt(hi));
-  const xy=p=>p[0].toFixed(2)+' '+p[1].toFixed(2);
-  if(u[2]<=camera.near||v[2]<=camera.near)return '';
-  let svg='<path d="M'+xy(u)+' L'+xy(v)+'" stroke="#304462" stroke-dasharray="4 4" stroke-width="1.5"/>'+
-    '<path d="M'+xy(u)+line.map(pt=>' L'+xy(xz(pt))).join('')+' L'+xy(v)+' Z" stroke="'+shade+'" stroke-width="2.1" fill="'+shade+'" fill-opacity=".29"/>';
-  const p=cursor||peak,z=p[0],x=xz(p),q=project(basePt(z));
-  const far=project(at(1-start,2+start,z));
-  if(cursor)svg+='<path d="M'+xy(far)+' L'+xy(q)+' L'+xy(x)+'" stroke="#d77926" stroke-width="2" stroke-dasharray="6 3"/>';
-  if(W>430){
-   const tx=Math.max(68,Math.min(W-68,x[0])),ty=Math.max(50,Math.min(H-inset()-12,x[1]+(p[mode]>0?-22:24)));
-   svg+='<path d="M'+xy(x)+' L'+tx+' '+ty+'" stroke="'+shade+'"/>'+
-    '<rect x="'+(tx-62)+'" y="'+(ty-12)+'" rx="6" width="124" height="24" fill="'+shade+'"/>'+
-    '<text x="'+tx+'" y="'+(ty+4)+'" fill="white" text-anchor="middle" font-size="12" font-weight="600">'+(mode===1?'Q  ':'M  ')+f(p[mode],2)+(mode===1?' Н':' Н·м')+'</text>';
-  }
-  return svg+'<circle cx="'+x[0]+'" cy="'+x[1]+'" r="4" fill="#db792b" stroke="white"/>';
- }
- function paint(show){
-  dock.hidden=!show;ribbons.style.display=show?'block':'none';
-  if(!show)return;
-  const {sol,base,nodes,required}=model;
-  const color=i=>!sol?'#65768f':sol.rows[i].t>=required-.001?'#bd571f':'#14789b';
-  const w=Math.max(200,W-42),h=inset()-67;
-  const signature=[W,H,mode,compact].join(':');
-  if(signature!==previous){
-   previous=signature;
-   dock.style.height=(inset()-8)+'px';
-   dock.classList.toggle('kit-small',W<600);
-   dock.querySelectorAll('button').forEach((b,i)=>{if(i===3)b.textContent=compact?'+':'−';else b.setAttribute('aria-pressed',String(i===mode));});
-   dock.querySelector('strong').textContent=['Натяжение · Н','Поперечная сила · Н','Момент · Н·м'][mode];
-   dock.querySelector('.kit-note').textContent=!sol?'В этом положении равновесия нет':!base.valid?'Условная схема · нужна боковая связь '+f(Math.hypot(...sol.reaction),3)+' Н'+(W>540?' · в модели отсутствует':''):'Собственный вес · '+(sol.indeterminate?'одно из возможных распределений':'статическое равновесие')+' · эскиз';
-   for(const g of groups){
-    g.tag.textContent='T'+(g.id+1)+(sol&&W>560?' · '+f(sol.rows[g.id].t)+' Н':'');
-    g.tag.style.setProperty('--tone',color(g.id));g.tag.classList.toggle('kit-wide',!!sol&&W>560);
-   }
-   const graph=dock.querySelector('.kit-graph');graph.hidden=compact||!sol;cursor=null;plot=null;graph.onpointermove=graph.onpointerleave=null;
-   if(!sol)dock.querySelector('.kit-heading span').textContent='—';
-   if(sol&&!mode){
-    dock.querySelector('.kit-heading span').textContent='max '+f(required,2);
-    const scale=Math.max(200,Math.ceil(required/50)*50);
-    graph.innerHTML='<div class="kit-bars">'+sol.rows.map((v,i)=>'<div><i style="height:'+Math.max(1,100*v.t/scale)+'%;background:'+color(i)+'"></i><span>T'+(i+1)+' <b>'+f(v.t)+'</b></span></div>').join('')+'</div>';
-   }else if(sol){
-    const lo=diagram[0][0],hi=diagram[diagram.length-1][0],peak=diagram.reduce((a,b)=>Math.abs(a[mode])>=Math.abs(b[mode])?a:b);
-    const scale=Math.max(mode===1?240:220,Math.ceil(Math.abs(peak[mode])/20)*20);
-    const line=[];let lastX=-1;
-    for(const pt of diagram){const col=Math.floor((pt[0]-lo)/(hi-lo||1)*420);
-     if(col!==lastX){line.push(pt);lastX=col;}
-     else if(Math.abs(pt[mode]-line[line.length-1][mode])>1e-2)line.push(pt);
-    }
-    plot={lo,hi,scale,peak,line};
-    const X=z=>8+(z-lo)/(hi-lo||1)*(w-16),Y=v=>h/2-v*(h/2-2)/scale;
-    dock.querySelector('.kit-heading span').textContent='|max| '+f(Math.abs(peak[mode]),2);
-    const path=diagram.map(([z,...rest],i)=>(i?'L':'M')+X(z).toFixed(2)+' '+Y(rest[mode-1]).toFixed(2)).join('');
-    graph.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" width="100%" height="100%" preserveAspectRatio="none"><path d="M8 '+h/2+'H'+(w-8)+'" stroke="#7991ad"/>'+
-     nodes.map(n=>'<path stroke="#8397b3" stroke-dasharray="3 4" d="M'+X(n.lower[2])+' 0v'+h+'"/>').join('')+
-     '<path d="'+path+'" stroke="'+(mode===1?'#177598':'#80479a')+'" stroke-width="1.7" fill="'+(mode===1?'#40adc844':'#915dbf44')+'"/><circle cx="'+X(peak[0])+'" cy="'+Y(peak[mode])+'" r="3" fill="#bc561b"/></svg>';
-    graph.onpointermove=e=>{
-     if(!mode)return;
-     const a=graph.getBoundingClientRect(),t=(e.clientX-a.left)/a.width*w;
-     const pt=diagram.reduce((i,j)=>Math.abs(X(i[0])-t)<Math.abs(X(j[0])-t)?i:j);
-     cursor=pt;ribbons.innerHTML=sectionPlot();
-     dock.querySelector('.kit-heading span').textContent=f(pt[0]-lo,2)+' м · '+f(pt[mode],2);
-    };
-    graph.onpointerleave=()=>{if(mode){previous='';paint(true);}};
-   }
-  }
-  ribbons.innerHTML=!sol?'':mode?sectionPlot():nodes.map((n,i)=>{
-   const a=projection(S.fixed(n.upper)),b=projection(S.fixed(n.lower));
-   if(a[2]<camera.near||b[2]<camera.near)return '';
-   return '<line x1="'+a[0]+'" x2="'+b[0]+'" y1="'+a[1]+'" y2="'+b[1]+'" stroke="'+color(i)+'" opacity=".69" stroke-linecap="round" stroke-width="'+(1+Math.min(18,sol.rows[i].t/11))+'"/>';
-  }).join('');
- }
- return {update,paint,inset};
+  return {update,editor,actions};
 }

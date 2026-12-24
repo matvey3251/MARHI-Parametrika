@@ -10,7 +10,7 @@
  const clamp=(n,min,max,base)=>Number.isFinite(n)?Math.min(max,Math.max(min,n)):base;
  function clean(v={}){
   v=v||{};
-  return {material:v.material==='paper'?'paper':'pla',color:typeof v.color==='string'&&/^#[a-f0-9]{6}$/i.test(v.color)?v.color:'#f4f3ef',
+  return {points:S.validPoints(v.points)?v.points.map(a=>a.slice()):null,vertical:v.vertical===true,material:v.material==='paper'?'paper':'pla',color:typeof v.color==='string'&&/^#[a-f0-9]{6}$/i.test(v.color)?v.color:'#f4f3ef',
    type:[0,1,2].includes(v.type)?v.type:0,wall:clamp(v.wall,.1,8,1.2),density:clamp(v.density,500,2500,1240),
    gsm:clamp(v.gsm,40,1200,200),tube:clamp(v.tube,.5,6,2),lamp:clamp(v.lamp,0,5000,0),extra:clamp(v.extra,0,500,0),
    limit:clamp(v.limit,0,50000,0),uniform:v.uniform===true,wire:clamp(v.wire,0,500,60),
@@ -41,7 +41,7 @@
   const [coords,raw]=hash.replace(/^#/,'').split('~'),d=S.decode(coords);
   if(!d)return null;
   if(raw)try{
-   if(raw.length>2800)return null;
+   if(raw.length>4800)return null;
    const obj=JSON.parse(decodeURIComponent(raw));
    for(const v of [obj.a,obj.b,obj.l])if(!Array.isArray(v)||v.length!==4||v[0]<0||v.some(x=>!Number.isFinite(x)||Math.abs(x)>2000))return null;
    d.take={k:clean(obj.k),a:obj.a,b:obj.b,l:obj.l,mm:clamp(obj.mm,.1,12,1.5)};
@@ -56,7 +56,7 @@
   const skinRate=k.material==='pla'?k.density*k.wall/1000:k.gsm/1000;
   let perimeter=0,cable=0;
   const spans=d.corners.map((a,i)=>[a,d.corners[(i+1)%4]]);
-  for(const [a,b] of spans){
+  for(const [a,b] of spans.concat(S.braces(d))){
    const length=dist(a,b);perimeter+=length;
    for(let j=0;j<40;j++)add('frame',mid(a,b,(j+.5)/40),length*lineMass/40);
   }
@@ -70,9 +70,9 @@
   }
   for(const n of nodes){
    cable+=n.length;add('wire',n.lower,n.length*k.wire/2000);
-   add('fittings',n.lower,k.fittings[k.type]/1000);
+   add('fittings',n.lower,k.fittings[n.type]/1000);
   }
-  const base=L.solve(nodes,loads),sol=base.valid?base:base.assisted;
+  const base=L.solve(nodes,loads),issue=S.check(d);if(issue){base.valid=false;base.assisted=null;base.reason=issue;}const sol=base.valid?base:base.assisted;
   return {k,nodes,totals,perimeter,cable,lineMass,base,sol,loads,areas:t,required:sol?Math.max(...sol.rows.map(x=>x.t)):null};
  }
  // Sign convention: internal actions on the part to the left of the cut.
@@ -92,7 +92,8 @@
  function bill(model,products,waste=10,custom={}){
   const {k,cable,perimeter,areas:t,totals}=model;
   const m=1+clamp(waste,0,100,10)/100;
-  const counts={pad:12,bolt2:24,short:24,washer:48,nut:48,rope:cable*m,thimble:12,crimp:12,eye:k.type===0?12:6,turn:k.type===1?6:0,link:k.type===2?6:0,alum:perimeter*m,pla:((k.material==='pla'?totals.skin:0)+totals.grid)*m,pap2:k.material==='paper'?Math.ceil(t.a[0]*m/(.297*.420)):0};
+  const n=model.nodes.length,count=i=>model.nodes.filter(p=>p.type===i).length;
+  const counts={pad:2*n,bolt2:4*n,short:4*n,washer:8*n,nut:8*n,rope:cable*m,thimble:2*n,crimp:2*n,eye:n+count(0),turn:count(1),link:count(2),alum:perimeter*m,pla:((k.material==='pla'?totals.skin:0)+totals.grid)*m,pap2:k.material==='paper'?Math.ceil(t.a[0]*m/(.297*.420)):0};
   const rows=[];
   for(const [key,qty] of Object.entries(counts))if(qty>0){
    const p=products[key],packs=Math.ceil(qty/p.pack-1e-9),price=clamp(custom[key],0,1e8,p.price);

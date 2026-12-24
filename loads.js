@@ -26,7 +26,7 @@
     const rows = A.map((row, i) => ({
       q: row.map((v, j) => mask & (1 << j) ? v : 0), rhs: b[i]
     }));
-    const t = Array(6).fill(0);
+    const t = Array(A[0].length).fill(0);
     let rank = 0;
     while (rows.length) {
       let pivot = 0;
@@ -37,37 +37,37 @@
       if (size < 1e-11) break;
       rank++;
       const k = rhs / size;
-      for (let j = 0; j < 6; j++) {
+      for (let j = 0; j < t.length; j++) {
         q[j] /= size;
         t[j] += q[j] * k;
       }
       for (const r of rows) {
         for (let pass = 0; pass < 2; pass++) {
           const d = dot(r.q, q);
-          for (let j = 0; j < 6; j++) r.q[j] -= d*q[j];
+          for (let j = 0; j < t.length; j++) r.q[j] -= d*q[j];
           r.rhs -= d*k;
         }
       }
     }
     if (t.some(x => !Number.isFinite(x) || x < -EPS)) return {rank};
-    for (let i = 0; i < 6; i++) if (t[i] < 0) t[i] = 0;
+    for (let i = 0; i < t.length; i++) if (t[i] < 0) t[i] = 0;
     if (A.some((r, i) => Math.abs(dot(r, t) - b[i]) > EPS)) return {rank};
     return {t, rank};
   }
 
   // With positive vertical components, feasible tensions form a bounded set.
-  // Its vertices are solutions on independent column subsets. All 63 nonempty
+  // Its vertices are solutions on independent column subsets. All nonempty
   // supports cover those vertices as well as the minimum-norm solution.
   function distribute(A, b) {
     let best, cost = Infinity, rank;
-    const lo = Array(6).fill(Infinity), hi = Array(6).fill(0);
-    for (let mask = 63; mask; mask--) {
+    const lo = Array(A[0].length).fill(Infinity), hi = Array(A[0].length).fill(0);
+    for (let mask = (1<<A[0].length)-1; mask; mask--) {
       const result = face(A, b, mask), t = result.t;
-      if (mask === 63) rank = result.rank;
+      if (mask === (1<<A[0].length)-1) rank = result.rank;
       if (!t) continue;
       const c = dot(t, t);
       if (c < cost) { cost = c; best = t; }
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < lo.length; i++) {
         lo[i] = Math.min(lo[i], t[i]);
         hi[i] = Math.max(hi[i], t[i]);
       }
@@ -95,14 +95,14 @@
     const weight = mass * G, center = first.map(x => x / mass);
     if (!point(center) || !Number.isFinite(weight)) return fail('Массы или координаты вне диапазона.');
     Object.assign(base, {mass, weight, center});
-    if (!Array.isArray(nodes) || nodes.length !== 6 || [...nodes].some(n => !point(n?.upper) || !point(n?.lower)))
-      return fail('Нужны координаты обоих концов каждого из шести тросов.');
+    if (!Array.isArray(nodes) || !nodes.length || nodes.length > 12 || [...nodes].some(n => !point(n?.upper) || !point(n?.lower)))
+      return fail('Нужны координаты обоих концов всех тросов.');
     if (nodes.some(n => n.outside)) return fail('Ось подвеса выходит за границу перекрытия. Проверьте геометрию.');
     const d = nodes.map(n => sub(n.upper, n.lower));
     if (d.some(p => !(p[1] > 0) || !Number.isFinite(norm(p))))
       return fail('Верхний конец каждого троса должен находиться выше нижнего.');
     const unit = d.map(p => { const len = norm(p); return p.map(x => x / len); });
-    const origin = axes.map(i => nodes.reduce((s, n) => s + n.lower[i], 0) / 6);
+    const origin = axes.map(i => nodes.reduce((s, n) => s + n.lower[i], 0) / nodes.length);
     base.origin = origin;
     const arms = nodes.map(n => sub(n.lower, origin));
     const scale = Math.max(1e-6, ...arms.map(norm));
@@ -131,7 +131,7 @@
       });
       const indeterminate = hi.some((v, i) => v - lo[i] > 10*EPS);
       let reason = help
-        ? 'Условное равновесие требует дополнительной горизонтальной связи в центре шести нижних точек. В модели этой связи нет.'
+        ? 'Условное равновесие требует дополнительной горизонтальной связи в центре всех нижних точек. В модели этой связи нет.'
         : 'Силы и моменты уравновешены в заданном положении.';
       if (indeterminate) reason += ' Показан один вариант с минимумом суммы квадратов натяжений.';
       if (rows.some(r => r.slack)) reason += ' Есть ненатянутые тросы.';
@@ -140,7 +140,7 @@
     const result = scenario(false);
     if (result.valid) return result;
     const assisted = scenario(true);
-    result.reason = 'Шесть тросов не уравновешивают конструкцию в этом положении.';
+    result.reason = 'Тросы не уравновешивают конструкцию в этом положении.';
     if (assisted.valid) result.assisted = assisted;
     else result.reason += ' Одной горизонтальной реакции в центре нижних точек тоже недостаточно.';
     return result;

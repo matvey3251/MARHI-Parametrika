@@ -151,7 +151,7 @@ for (const bad of [null,[],point(0,0,0),point(0,0,-1),point(NaN),point(0,Infinit
   const out = solve(original,bad);
   assert(!out.valid && !out.assisted && out.reason);
 }
-for (const bad of [null,[],Array(6),original.slice(0,5),...[
+for (const bad of [null,[],Array(6),Array(13).fill(original[0]),...[
   {outside:true},{upper:[0,1,0]},{lower:[0,NaN,0]},{lower:[0,3.5,0]}
 ].map(patch=>[{...original[0],...patch},...original.slice(1)])]) {
   const out = solve(bad,point());

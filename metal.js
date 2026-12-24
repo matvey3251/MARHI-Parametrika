@@ -7,10 +7,13 @@
  const unit=a=>mul(a,1/(hypot(...a)||1));
  const points=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n));
  const steel=[.76,.81,.87],rope=[.54,.59,.65],zinc=[.64,.7,.76],dark=[.22,.28,.36],alu=[.66,.72,.76],bronze=[.95,.62,.27];
- function make(n,k,upper,exploded){
+ function make(n,k,upper,exploded,scene=null){
+  const lite=!!scene?.lite;
   const vertices=[],labels=[],lo=[Infinity,Infinity,Infinity],hi=lo.map(v=>-v);
   const angle=n.angle*PI/180,sg=(n.upper[0]>=n.lower[0]?1:-1),sx=sin(angle)*sg,sy=cos(angle),sign=upper?-1:1;
   let transform=([x,y,z])=>[sign*x,sign*y,z];
+  const plain=transform;
+  if(scene){const c=cos(scene.angle),s=sin(scene.angle);transform=p=>{const [x,y,z]=plain(p);return [x*c+z*s,y,z*c-x*s];};}
   const mark=(name,p,side)=>labels.push([name,transform(p),side]);
   function vertex(p,N,C){
    for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i]);}
@@ -31,13 +34,13 @@
   function lathe(x,y,z,rings,C=steel,count=32,across=false){
    let last;
    for(const [h,r] of rings){
-    const row=points(count,t=>transform(across?[x+r*cos(t*turn),y+r*sin(t*turn),z+h]:[x+r*cos(t*turn),y+h,z+r*sin(t*turn)]));
+    const row=points(lite?Math.min(8,count):count,t=>transform(across?[x+r*cos(t*turn),y+r*sin(t*turn),z+h]:[x+r*cos(t*turn),y+h,z+r*sin(t*turn)]));
     if(last)join(last,row,C);last=row;
    }
   }
   const cylinder=(x,y,z,r,h,C=steel,count=32,side=false)=>lathe(x,y,z,[[0,.001],[0,r*.91],[.22,r],[h-.22,r],[h,r*.91],[h,.001]],C,count,side);
   function tube(path,r,C,seg=12){
-   let last,axis;
+   if(lite)seg=Math.min(seg,6);let last,axis;
    for(const [i,p] of path.entries()){
     const tan=unit(sub(path[Math.min(path.length-1,i+1)],path[Math.max(0,i-1)]));
     if(!axis)axis=Math.abs(tan[2])>.94?[1,0,0]:[0,0,1];
@@ -46,7 +49,7 @@
     if(last)join(last,a,C);last=a;
    }
   }
-  function thread(x,y,z,r,h,pitch){
+  function thread(x,y,z,r,h,pitch){if(lite)return;
    tube(points(Math.ceil(h/pitch*14),t=>[x+r*sin(t*turn*h/pitch),y+t*h,z+r*cos(t*turn*h/pitch)]),pitch*.25,zinc,5);
   }
   // Pierce each quarter plate and the tube skins with a circular bore.
@@ -70,14 +73,14 @@
    }
   }
   const H=upper?50:25,width=upper?50:40,wall=upper?2:k.tube,e=+exploded,plate=18*e;
-  for(const s of [-1,1])box(s*(width-wall)/2,-H/2,0,wall,H-2*wall,86,alu);
+  if(!scene)for(const s of [-1,1])box(s*(width-wall)/2,-H/2,0,wall,H-2*wall,86,alu);
   for(const s of [-1,1]){
    box(0,plate+1,s*17.5,40,2,.08,steel);
    box(s*20,plate+1,0,.08,2,35,steel);
   }
   for(const x of [-12.5,12.5])for(const z of [-10.5,10.5]){
-   skin(x,z,width/2,43,-wall,wall,2.7,2.7,alu);
-   skin(x,z,width/2,43,-H,wall,2.7,2.7,alu);
+   if(!scene)skin(x,z,width/2,43,-wall,wall,2.7,2.7,alu);
+   if(!scene)skin(x,z,width/2,43,-H,wall,2.7,2.7,alu);
    skin(x,z,20,17.5,plate,2.4,2.7,4.9,steel);
    const length=upper?70:40,y=plate+2.55+e*27;
    lathe(x,y,z,[[-length,.01],[-length,1.92],[-length+.6,2.27],[-2.35,2.27],[-.18,4.64],[0,4.45],[0,.001]],zinc);
@@ -93,6 +96,7 @@
   mark('М5 × '+(upper?70:40),[-12.5,plate+2.6+27*e,10.5],-1);
   mark('Гайка М5',[-12.5,-H-5-20*e,10.5],-1);
   if(e)mark('Шайба',[12.5,-H-1-9*e,10.5],1);
+  transform=plain;
   for(const s of [-1,1]){
    cylinder(10*s,plate+2.3,0,4.2,1.5,zinc);
    for(let j=0;j<3;j++)cylinder(10*s,plate+2.37+j*.4,0,4.5-j*.42,.48,steel);
@@ -152,8 +156,8 @@
   const end=center+78+e*16;
   for(const s of [-1,1]){
    const h=s>0?end:center+48+16*e;
-   cylinder(2.2*s,center+22,0,1.42,h-center-22,rope,14);
-   for(let i=0;i<6;i++)tube(points(110,t=>{
+   cylinder(2.2*s,center+22,0,lite?2:1.42,h-center-22,rope,14);
+   if(!lite)for(let i=0;i<6;i++)tube(points(110,t=>{
     const y=center+22+(h-center-22)*t,angle=(i/6+y/21)*turn;
     return [s*2.2+1.35*cos(angle),y,1.35*sin(angle)];
    }),.65,rope,8);
@@ -174,7 +178,7 @@
   sleeve(crimp,3.54,alu);
   for(const h of [2.4,11.8])lathe(0,crimp+h,0,[[0,3.55],[.35,3.55]],zinc);
   mark('Коуш Ø4',[-8,center,2],-1);mark('Опрессовка',[4,crimp+9,1],1);mark('Трос Ø4',[2.2,end-9,0],-1);
-  return {mesh:new Float32Array(vertices),labels,center:mul(add(lo,hi),.5),size:sub(hi,lo)};
+  return {end:transform([2.2,end-1,0]),mesh:new Float32Array(vertices),labels,center:mul(add(lo,hi),.5),size:sub(hi,lo)};
  }
  const vert=`attribute vec3 pos,norm,color;
  uniform vec3 X,Y,Z,center;
@@ -247,5 +251,72 @@
   figure.innerHTML=marks.join('');
   return true;
  }
- root.FormaMetal={make,paint};
+  // Fastener arrays share the detail view's shader, millimetre geometry and depth buffer with the room.
+ const storage=new WeakMap();
+ function initScene(gl){
+  const prog=gl.createProgram();
+  const vertex=`attribute vec3 pos,norm,color;
+  uniform vec3 X,Y,Z,origin;
+  uniform vec2 lens,depth;uniform float ortho;
+  varying vec3 normal,base,world;
+  void main(){
+   vec3 v=vec3(dot(X,pos),dot(Y,pos),dot(Z,pos))*.001+origin;
+   gl_Position=ortho>0.?vec4(v.xy*lens/ortho,(v.z-ortho-32.)/60.,1.):vec4(v.xy*lens,depth.x*v.z+depth.y,v.z);
+   normal=vec3(dot(X,norm),dot(Y,norm),-dot(Z,norm));base=color;world=pos;
+  }`;
+  for(const [kind,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,frag]]){
+   const shader=gl.createShader(kind);gl.shaderSource(shader,src);gl.compileShader(shader);
+   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+   gl.attachShader(prog,shader);
+  }
+  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+  const map=new Map(),api={prog,map,loc:key=>gl.getUniformLocation(prog,key)};
+  storage.set(gl,api);return api;
+ }
+ function prepareScene(gl,d,k,camera,height,ortho){
+  const api=storage.get(gl)||initScene(gl),batch=[],lines=[],basis=camera.basis(),used=new Set();
+  for(const n of Suspension.nodes(d)){
+   if(!d.points)n.type=k.type;
+   const a=n.lower,b=n.upper;
+   const ex=n.offset>1e-8?[(b[0]-a[0])/n.offset,0,(b[2]-a[2])/n.offset]:[1,0,0],ez=[-ex[2],0,ex[0]];
+   const rotate=v=>[v[0]*ex[0]+v[2]*ex[2],v[1],v[0]*ez[0]+v[2]*ez[2]];
+   const axis=rotate;
+   const ends=[];
+   for(const upper of [false,true]){
+    const p=upper?b:a,origin=camera.space(Suspension.fixed(p)),size=camera.focal(height)/(ortho||Math.max(.05,origin[2]));
+    const detail=size>1050&&origin[2]>camera.near;
+    const tubeDir=upper?[0,0,1]:unit(sub(n.axis[1],n.axis[0]));
+    const tx=tubeDir[0]*ex[0]+tubeDir[2]*ex[2],tz=tubeDir[0]*ez[0]+tubeDir[2]*ez[2];
+    const angle=Math.atan2(tx,tz);
+    const key=[upper,upper?0:n.type,n.angle.toFixed(5),detail,angle.toFixed(5)].join(':');
+    let cached=api.map.get(key);
+    if(!cached){
+     const result=make({...n,upper:[1],lower:[0]},{...k,type:n.type},upper,false,{lite:!detail,angle});
+     const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,result.mesh,gl.STATIC_DRAW);
+     cached={buffer,count:result.mesh.length/9,end:result.end};api.map.set(key,cached);
+    }
+    used.add(key);
+    batch.push({...cached,origin,X:axis(basis.right),Y:axis(basis.up),Z:axis(basis.forward)});
+    ends.push(add(p,mul(rotate(cached.end),.001)));
+   }
+   if((ends[1][1]-ends[0][1])*n.rise>0)lines.push(...RoomModel.cableMesh(...ends));
+  }
+  for(const [key,c] of api.map)if(!used.has(key)){gl.deleteBuffer(c.buffer);api.map.delete(key);}
+  function draw(width,near,far){
+   gl.useProgram(api.prog);
+   const loc=api.loc;
+   gl.uniform2f(loc('lens'),2*camera.focal(height)/width,2*camera.focal(height)/height);
+   gl.uniform2f(loc('depth'),(far+near)/(far-near),-2*far*near/(far-near));
+   gl.uniform1f(loc('ortho'),ortho);
+   const indices=['pos','norm','color'].map(a=>gl.getAttribLocation(api.prog,a));
+   for(const q of batch){
+    gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer);
+    indices.forEach((v,i)=>{gl.enableVertexAttribArray(v);gl.vertexAttribPointer(v,3,gl.FLOAT,false,36,i*12);});
+    for(const key of ['origin','X','Y','Z'])gl.uniform3fv(loc(key),q[key]);
+    gl.drawArrays(gl.TRIANGLES,0,q.count);
+   }
+  }
+  return {draw,lines};
+ }
+root.FormaMetal={make,paint,prepareScene};
 })(globalThis);

@@ -4,31 +4,125 @@
  const R=root.RoomModel||(typeof require==='function'&&require('./room-model.js'));
  const E=root.CeilingEdit||(typeof require==='function'&&require('./ceiling-edit-geometry.js'));
  const fixed=p=>Object.assign(p.slice(),{room:true});
+ const MAX=12,mid=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
+ function validPoints(a){
+  return Array.isArray(a)&&a.length>0&&a.length<=MAX&&a.every(v=>Array.isArray(v)&&v.length===3&&
+    v.slice(0,2).every(t=>Number.isFinite(t)&&t>=0&&t<=1)&&[0,1,2].includes(v[2]));
+ }
+ function layout(s){
+  if(validPoints(s.kit?.points))return s.kit.points.map(a=>a.slice());
+  return E.cables({...s,kit:null}).map(({lower:[x,,z]})=>[+(x>0),Math.max(0,Math.min(1,z/s.length+.5)),s.kit?.type||0]);
+ }
+ const inside=([u,v])=>u>0&&u<1&&v>0&&v<1;
+ function beam(c,v){return [mid(c[0],c[3],v),mid(c[1],c[2],v)];}
+ function at(c,u,v){return mid(...beam(c,v),u);}
+ function braces(d){
+  const out=[],seen=new Set();
+  for(const [u,v] of d.points||[]){
+   if(!inside([u,v])||seen.has(v))continue;
+   seen.add(v);const [a,b]=beam(d.corners,v),a1=a.slice(),b1=b.slice();
+   a1[1]+=d.lift;b1[1]+=d.lift;
+   out.push([a1,b1],[a,a1],[b,b1]);
+  }
+  return out;
+ }
+ function customEnds(d){
+  d.ends=d.points.map(p=>{const a=at(d.corners,p[0],p[1]);if(inside(p))a[1]+=d.lift;return a;});
+  return d;
+ }
+ let lastSurface,lastKey,clearance=0;
  function snapshot(s,recess=false){
   const r=R.clean(s.room),span=E.support(s).span;
   const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>E.warp([x*s.width/2,3.5-s.drop,z*s.length/2],s));
-  return {r,span,recess,corners,ends:E.cables(s).map(c=>E.warp(c.lower,s))};
+  if(!validPoints(s.kit?.points))return {r,span,recess,corners,ends:E.cables(s).map(c=>E.warp(c.lower,s))};
+  const points=layout(s),vertical=!!s.kit.vertical;
+  let lift=0;
+  if(points.some(inside)){
+   const surf=typeof faces!=='undefined'?faces:null,key=JSON.stringify([corners,s.edit]);
+   if(surf!==lastSurface||key!==lastKey){
+    lastSurface=surf;lastKey=key;
+    const min=Math.min(...corners.map(p=>p[1]));let max=Math.max(...corners.map(p=>p[1]));
+    if(surf)for(const f of surf)for(const p of f.v)max=Math.max(max,E.warp(p,s)[1]);
+    clearance=Math.ceil((max-min+.045)*1000)/1000;
+   }
+   lift=clearance;
+  }
+  return customEnds({r,span,recess,corners,points,vertical,lift});
  }
  function nodes(data){
-  const {r,span,ends}=data;
-  return R.supportParts(r,span).filter(p=>p.key==='joint').map(({id,lo,hi,row})=>{
-   const x=(lo[0]+hi[0])/2,z=(lo[2]+hi[2])/2;
-   const lower=ends[id],upper=[x,3.5,z],top=[x,r.height,z];
+  const {r,span,ends,points}=data;
+  return ends.map((lower,id)=>{
+   const [u,v,type]=points?.[id]||[id%2,0,data.take?.k.type??0];
+   const row=points?id:id>>1;
+   const x=data.vertical?lower[0]:(u-.5)*.36;
+   const z=data.vertical?lower[2]:points?Math.max(-span/2,Math.min(span/2,lower[2])):[-span/2+.2,0,span/2-.2][row];
+   const upper=[x,3.5,z],top=[x,r.height,z];
    const offset=Math.hypot(lower[0]-x,lower[2]-z),rise=upper[1]-lower[1];
    const length=Math.hypot(rise,offset),angle=Math.atan2(offset,rise)*180/Math.PI;
-   return {id,row,top,upper,lower,offset,rise,length,angle,outside:Math.abs(z)+.055>r.length/2};
+   const inner=!!points&&inside([u,v]),cross=inner||!!points&&(v===0||v===1);
+   const axis=cross?beam(data.corners,v).map(p=>p.map((a,j)=>a+(j===1&&inner?data.lift:0))):[data.corners[u],data.corners[3-u]];
+   return {id,row,type,top,upper,lower,offset,rise,length,angle,inner,axis,cross,outside:Math.abs(z)+.055>r.length/2||Math.abs(x)+.055>r.width/2};
   });
+ }
+ function parts(d){
+  if(!d.points)return R.supportParts(d.r,d.span);
+  const out=[],stations=new Set(),h=d.r.height;
+  for(const {id,row,upper:[x,,z]} of nodes(d)){
+   const add=(key,X,y0,y1,dx,dz,color)=>out.push({key,id:key==='beam'?null:id,row,lo:[X-dx,y0,z-dz],hi:[X+dx,y1,z+dz],color});
+   if(!stations.has(z)){add('beam',0,h-.15,h-.025,d.r.width/2,.07,[.91,.93,.95]);stations.add(z);}
+   add('joint',x,h-.025,h,.055,.055,[.83,.56,.27]);
+   add('head',x,h-.165,h-.15,.055,.055,[.55,.59,.63]);
+   add('rod',x,3.55,h-.165,.011,.011,[.52,.57,.62]);
+   add('foot',x,3.55,3.565,.04,.045,[.52,.57,.62]);
+   add('rail',x,3.5,3.55,.025,.115,[.54,.63,.74]);
+  }
+  return out;
+ }
+ function struts(d){
+  const faces=[];
+  for(const [a,b] of braces(d)){
+   const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz);
+   if(len<.0001){
+    faces.push(...box({lo:[a[0]-.02,a[1],a[2]-.0125],hi:[a[0]+.02,b[1]-.025,a[2]+.0125]}));
+   }else{
+    const ring=p=>[[-1,0],[1,0],[1,-.025],[-1,-.025]].map(([u,h])=>fixed([p[0]-.02*u*dz/len,p[1]+h,p[2]+.02*u*dx/len]));
+    const i=ring(a),j=ring(b);
+    for(let k=0;k<4;k++)faces.push({v:[i[k],i[(k+1)%4],j[(k+1)%4],j[k]],kind:3,supportTone:['#a4b8cb','#698097','#54677a','#8495a7'][k]});
+   }
+  }
+  return faces;
+ }
+ function custom(s){
+  return nodes(snapshot(s)).map(n=>({upper:fixed(n.upper),lower:fixed(n.lower)}));
+ }
+ function check(d){
+  const list=nodes(d);
+  for(const n of list){
+   if(n.outside)return 'T'+(n.id+1)+' выходит за границы помещения.';
+   if(n.rise<=0||n.length<(n.type===1?.36:.265))return 'T'+(n.id+1)+' · недостаточно места для двух наконечников. Увеличьте перепад от лотка.';
+   for(const b of list.slice(n.id+1)){
+    if([['upper',.115],['lower',.055]].some(([end,gap])=>Math.hypot(...n[end].map((x,i)=>x-b[end][i]))<gap))return 'Сближены T'+(n.id+1)+' и T'+(b.id+1)+'. Раздвиньте точки.';
+   }
+  }
+  return '';
  }
  // Only model dimensions and end coordinates travel with the link. No storage dependency.
  function encode(d){
+  if(d.points)return [2,+d.recess,d.r.width,d.r.length,d.r.height,d.span,...d.corners.flat(),+d.vertical,d.lift,...d.points.flat()].map(n=>Number(n.toFixed(9))).join(',');
   return [1,+d.recess,d.r.width,d.r.length,d.r.height,d.span,...d.corners.flat(),...d.ends.flat()].map(n=>Number(n.toFixed(9))).join(',');
  }
  function decode(hash){
   if(!hash||hash.length>1000||!/^[0-9.,-]+$/.test(hash))return null;
   const parts=hash.split(',');
-  if(parts.length!==36||parts.some(v=>!v||!Number.isFinite(+v)||Math.abs(+v)>50))return null;
+  if((parts[0]==="1"&&parts.length!==36)||parts.some(v=>!v||!Number.isFinite(+v)||Math.abs(+v)>50))return null;
   const [version,variant,width,length,height,span,...a]=parts.map(Number);
-  if(version!==1||![0,1].includes(variant)||width<3.6||width>8||length<10||length>24||height<3.8||height>6||span<1||span>50)return null;
+  if(![1,2].includes(version)||![0,1].includes(variant)||width<3.6||width>8||length<10||length>24||height<3.8||height>6||span<1||span>50)return null;
+  if(version===2){
+   const corners=Array.from({length:4},(_,i)=>a.slice(i*3,i*3+3)),vertical=a[12],lift=a[13];
+   const points=Array.from({length:Math.ceil((a.length-14)/3)},(_,i)=>a.slice(14+3*i,17+3*i));
+   if(!validPoints(points)||![0,1].includes(vertical)||!(lift>=0&&lift<=5)||corners.some(p=>p[1]>=3.5||p[1]<0))return null;
+   return customEnds({r:R.clean({designVersion:2,width,length,height}),span,recess:!!variant,corners,vertical:!!vertical,lift,points});
+  }
   const p=Array.from({length:10},(_,i)=>a.slice(i*3,i*3+3));
   if(p.some(v=>v[1]>=3.5||v[1]<0))return null;
   const corners=p.slice(0,4),ends=p.slice(4);
@@ -53,6 +147,6 @@
     }[key]||['#415d84','#6c89ab','#8faac8'])[i>>1]
   }));
  }
- root.Suspension={snapshot,nodes,encode,decode,href,box,fixed};
+ root.Suspension={MAX,struts,layout,validPoints,parts,custom,inside,at,braces,check,snapshot,nodes,encode,decode,href,box,fixed};
  if(typeof module!=='undefined')module.exports=root.Suspension;
 })(globalThis);

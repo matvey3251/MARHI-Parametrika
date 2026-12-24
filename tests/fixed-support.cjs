@@ -15,5 +15,5 @@ for(let edge=0;edge<4;edge++)for(const axis of [0,1,2]){
  const opposite=(edge+2)%4,corners=[[-.9,2.95,-4],[.9,2.95,-4],[.9,2.95,4],[-.9,2.95,4]];
  for(const i of [opposite,(opposite+1)%4])assert.deepEqual(E.warp(corners[i],s),E.warp(corners[i],source));
 }
-for(const name of ['ceiling-original.html','ceiling-recesses-down.html']){const html=fs.readFileSync(__dirname+'/../'+name,'utf8');assert.equal((html.match(/CeilingEdit\.cables\(state\)/g)||[]).length,3,'Renderer, OBJ and STL use the same suspension geometry');}
+for(const name of ['ceiling-original.html','ceiling-recesses-down.html']){const html=fs.readFileSync(__dirname+'/../'+name,'utf8');assert.equal((html.match(/CeilingEdit\.cables\(state\)/g)||[]).length,2,'Both geometry exports use suspension endpoints');assert(html.includes('Suspension.snapshot(state)'));assert(html.includes('Suspension.nodes(project)'));}
 console.log('Fixed support: 4-sided +/- resizing and XYZ deformation preserve upper rails, six upper anchors, middle longitudinal stations, opposite attachments and JSON; draw/OBJ/STL share cable endpoints.');

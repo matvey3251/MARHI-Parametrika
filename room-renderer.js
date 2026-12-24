@@ -2,11 +2,11 @@
  'use strict';let gl=null,canvas=null,program=null,buffer=null,error='',attempted=false,redraw=()=>{};
  const vertex=`attribute vec3 aPosition, aWorld, aColor;
 attribute float aMaterial, aFold, aOpacity;
-uniform vec2 uScale, uDepth;
+uniform vec2 uScale, uDepth;uniform float ortho;
 varying vec3 world, tint;
 varying vec3 surface;
 void main(){
- gl_Position=vec4(aPosition.xy*uScale,uDepth.x*aPosition.z+uDepth.y,aPosition.z);
+ gl_Position=ortho>0.?vec4(aPosition.xy*uScale/ortho,(aPosition.z-ortho-32.)/60.,1.):vec4(aPosition.xy*uScale,uDepth.x*aPosition.z+uDepth.y,aPosition.z);
  world=aWorld; tint=aColor; surface=vec3(aMaterial,aFold,aOpacity);
 }`;
  const fragment=`precision highp float;
@@ -172,7 +172,9 @@ void main(){
    canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();error='Контекст WebGL потерян. Перезагрузите страницу.';api.active=false;redraw();});
   }catch(e){console.warn('Room renderer:',e);error='3D-комната недоступна на этом устройстве. Потолок можно редактировать отдельно.';gl=null;canvas?.remove();canvas=null;}}
  function eye(camera){const f=camera.basis().forward;return camera.target.map((v,i)=>v-f[i]*camera.distance);}
- const api={active:false,cleanView:false,textured:false,begin(stage,s,view,callback){redraw=callback;const enabled=!!s.room?.enabled&&view==='model';if(enabled&&!attempted)initialise(stage);this.active=enabled&&!!gl&&!error.includes('Контекст');if(canvas)canvas.style.display=this.active?'block':'none';return this.active;},status:()=>({ready:!!gl,textured:api.textured,error}),eye};
+ const api={active:false,cleanView:false,textured:false,begin(stage,s,view,callback){redraw=callback;this.studio=view==='mounts'||view==='lights'||(view==='model'&&!s.room?.enabled);
+   this.parallel=view==='mounts';
+   const enabled=(!!s.room?.enabled&&view==='model')||(this.studio&&!!root.FormaMetal&&s.cables);if(enabled&&!attempted)initialise(stage);this.active=enabled&&!!gl&&!error.includes('Контекст');if(canvas)canvas.style.display=this.active?'block':'none';return this.active;},status:()=>({ready:!!gl,textured:api.textured,error}),eye};
  function color(face,s){if(face.opacity<1)return face.color||[1,1,1];if(face.room){const [a,b,c]=face.v,u=b.map((v,i)=>v-a[i]),v=c.map((q,i)=>q-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1,k=.86+.14*Math.abs((n[0]*.3+n[1]*.8+n[2]*.4)/l);return(face.color||[1,1,1]).map(v=>v*k);}
   if(face.kind===3)return [.48,.55,.63];if(face.kind===2)return [.51,.57,.66];const [a,b,c]=face.v.map(p=>CeilingEdit.warp(p,s)),u=b.map((v,i)=>v-a[i]),v=c.map((q,i)=>q-a[i]);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];if(n[1]>0)n=n.map(v=>-v);const len=Math.hypot(...n)||1,az=s.lightDirection*Math.PI/180,el=s.lightElevation*Math.PI/180,L=[Math.cos(az)*Math.cos(el),-Math.sin(el),Math.sin(az)*Math.cos(el)],dot=n.reduce((sum,v,i)=>sum+v/len*L[i],0),lit=Math.max(0,(dot+s.shadowSoftness)/(1+s.shadowSoftness)),occlusion=face.kind?.16*(1-s.shadowSoftness):0,shade=(255-s.shadowStrength*(155*(1-lit)+65*occlusion))/255;return[shade,shade,shade];}
  function triangles(faces){return faces.flatMap(f=>Array.from({length:f.v.length-2},(_,i)=>({...f,v:[f.v[0],f.v[i+1],f.v[i+2]],fold:f.kind===0?(i===0?[0,0,1]:[0,1,1]):null,texture:false})));}
@@ -206,6 +208,8 @@ void main(){
  api.render=function(faces,s,camera,W,H,dpr,centers=[]){if(!this.active)return;const w=Math.round(W*dpr),h=Math.round(H*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.clearColor(.91,.95,.98,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.useProgram(program);gl.uniform2f(gl.getUniformLocation(program,'uScale'),2*camera.focal(H)/W,2*camera.focal(H)/H);const near=Math.max(camera.near,Math.min(.1,camera.distance/250)),far=10000;gl.uniform2f(gl.getUniformLocation(program,'uDepth'),(far+near)/(far-near),-2*far*near/(far-near));
   const r=RoomModel.clean(s.room),panes=RoomModel.windowLayout(r),uniform=k=>gl.getUniformLocation(program,k);
   this.textured=r.textures;
+  const parallel=this.parallel?camera.distance:0;
+  if(gl.uniform1f)gl.uniform1f(uniform('ortho'),parallel);
   updateSpots(centers);
   gl.uniform1i(uniform('spots'),1);
   const hue=root.FormaKit?root.FormaKit.rgb(s.kit):[1,1,1];
@@ -217,7 +221,14 @@ void main(){
   gl.uniform4f(uniform('windows'),(r.length-1.6)/panes.length,(panes[0].z1-panes[0].z0)/2,r.windows?1:0,3.5-s.drop);
   gl.uniform4f(uniform('lighting'),(s.daylight??78)/100,(s.glow??72)/100,r.textures?1:0,.51*Math.sin(s.lightDirection*Math.PI/180));
   gl.uniform3f(uniform('model'),s.width/2,s.length/2,.22+.56*Math.sin(s.lightElevation*Math.PI/180));
-  const all=triangles(faces).concat(RoomModel.mesh(s.room,eye(camera),CeilingEdit.support(s).span,s.cables));if(s.cables)for(const cable of CeilingEdit.cables(s))all.push(...RoomModel.cableMesh(CeilingEdit.warp(cable.upper,s),CeilingEdit.warp(cable.lower,s)));
+  const d=root.Suspension&&root.FormaMetal&&s.cables?Suspension.snapshot(s):null;
+  const all=triangles(faces);
+  if(!this.studio)all.push(...RoomModel.mesh(s.room,eye(camera),CeilingEdit.support(s).span,d?null:s.cables));
+  let hardware;
+  if(d){
+   hardware=FormaMetal.prepareScene(gl,d,s.kit||FormaKit.clean(),camera,H,parallel);
+   all.push(...hardware.lines);
+  }else if(s.cables)for(const cable of CeilingEdit.cables(s))all.push(...RoomModel.cableMesh(CeilingEdit.warp(cable.upper,s),CeilingEdit.warp(cable.lower,s)));
   function submit(data,mode){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);for(const [name,size,offset]of [['aPosition',3,0],['aWorld',3,3],['aColor',3,6],['aMaterial',1,9],['aFold',1,10],['aOpacity',1,11]]){const a=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,size,gl.FLOAT,false,48,offset*4);}gl.drawArrays(mode,0,data.length/12);}
   function data(faces){
    const out=[];
@@ -232,6 +243,7 @@ void main(){
    return out;
   }
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);submit(data(all.filter(f=>(f.opacity??1)>=.999)),gl.TRIANGLES);gl.disable(gl.POLYGON_OFFSET_FILL);
+  if(hardware){hardware.draw(W,near,far);gl.useProgram(program);}
   if(!this.cleanView){const lines=[];for(const f of faces)if(f.kind===0||f.kind===1)f.v.forEach((p,i)=>{for(const q of [p,f.v[(i+1)%f.v.length]])lines.push(...camera.space(q),0,0,0,.42,.45,.49,0,0,1);});submit(lines,gl.LINES);}
   const glass=all.filter(f=>(f.opacity??1)<.999).sort((a,b)=>b.v.reduce((sum,p)=>sum+camera.space(p)[2],0)-a.v.reduce((sum,p)=>sum+camera.space(p)[2],0));gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);submit(data(glass),gl.TRIANGLES);gl.depthMask(true);gl.disable(gl.BLEND);
  };
