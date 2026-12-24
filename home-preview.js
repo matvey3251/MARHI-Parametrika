@@ -98,34 +98,17 @@ function triangle(p,q,r,colors,buffer) {
   }
 }
 
-// The reset pose is isometric. Compose rotations about screen-space axes,
-// including the line of sight, without ever converting back to yaw/pitch.
+// Orbit a horizontal ceiling. Rebuild the camera basis from world up
+// on every draw, so no sequence of drags can accumulate camera roll.
 const ORBIT_DIAMETER = Math.hypot(1.8, 8, .64);
-const HOME = [1,0,0,0];
-function rotate(q, rx, ry, rz) {
-  const angle = Math.hypot(rx,ry,rz);
-  if (!angle) return q;
-  const k = Math.sin(angle/2)/angle;
-  const a = Math.cos(angle/2), b = rx*k, c = ry*k, d = rz*k;
-  const [w,x,y,z] = q;
-  const product = [
-    a*w-b*x-c*y-d*z,
-    a*x+b*w+c*z-d*y,
-    a*y-b*z+c*w+d*x,
-    a*z+b*y-c*x+d*w
-  ];
-  const norm = Math.hypot(...product);
-  return product.map(v => v/norm);
-}
-
-function project(vertices, [a,b,c,d]) {
-  const xx=1-2*(c*c+d*d), xy=2*(b*c-a*d), xz=2*(b*d+a*c);
-  const yx=2*(b*c+a*d), yy=1-2*(b*b+d*d), yz=2*(c*d-a*b);
-  const zx=2*(b*d-a*c), zy=2*(c*d+a*b), zz=1-2*(b*b+c*c);
+const HOME = {azimuth:0, elevation:Math.PI / 4};
+function project(vertices, {azimuth, elevation}) {
+  const c = Math.cos(azimuth), s = Math.sin(azimuth);
+  const cp = Math.cos(elevation), sp = Math.sin(elevation);
   return vertices.map(([x,y,z]) => {
-    // Orthogonal basis of the initial camera, depth positive toward the viewer.
-    const u=(x-z)/Math.SQRT2, v=(x+z+2*y)/Math.sqrt(6), t=(y-x-z)/Math.sqrt(3);
-    return [xx*u+xy*v+xz*t, yx*u+yy*v+yz*t, zx*u+zy*v+zz*t];
+    const across = -z*c - x*s;
+    const along = x*c - z*s;
+    return [across, along*sp + y*cp, y*sp - along*cp];
   });
 }
 function renderMesh(mesh, orientation, buffer) {
@@ -202,7 +185,7 @@ function show(index) {
   modes.forEach((button,i) => button.setAttribute('aria-pressed',String(i===view)));
   links.forEach((a,i) => a.classList.toggle('showing',i===view));
   canvas.setAttribute('aria-label', links[view].querySelector('strong').textContent +
-      '. Стрелки для вращения, Shift и стрелки влево или вправо для поворота в плоскости экрана, плюс и минус для масштаба, Home для сброса.');
+      '. Стрелки влево и вправо для поворота вокруг потолка, вверх и вниз для изменения угла обзора, плюс и минус для масштаба, Home для сброса.');
   repaint();
 }
 modes.forEach((button,i) => button.addEventListener('click', () => show(i)));
@@ -216,46 +199,36 @@ links.forEach((link,i) => {
   link.addEventListener('pointerleave', () => clearTimeout(timer));
   link.addEventListener('focus', () => { if (link.matches(':focus-visible')) show(i); });
 });
-function turn(x,y,z) {
-  orientation = rotate(orientation,x,y,z);
+function turn(horizontal, vertical) {
+  orientation = {
+    azimuth: (orientation.azimuth + horizontal) % (2*Math.PI),
+    elevation: Math.max(-Math.PI/2, Math.min(Math.PI/2, orientation.elevation + vertical))
+  };
   repaint();
 }
-const pointers = new Map();
+let drag = null;
 canvas.addEventListener('pointerdown', e => {
-  if (e.button!==0 || pointers.size>=2) return;
+  if (e.button!==0 || !e.isPrimary || drag) return;
   canvas.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  drag = {id:e.pointerId,x:e.clientX,y:e.clientY};
 });
 canvas.addEventListener('pointermove', e => {
-  const p = pointers.get(e.pointerId);
-  if (!p) return;
-  const x = e.clientX, y = e.clientY;
-  const gain = 2*Math.PI / Math.max(220,Math.min(canvas.clientWidth,canvas.clientHeight));
-  if (pointers.size === 2) {
-    // A two-finger twist rolls the model without affecting the zoom.
-    const other = [...pointers.values()].find(point => point!==p);
-    const ax=p.x-other.x, ay=p.y-other.y, bx=x-other.x, by=y-other.y;
-    if (Math.hypot(ax,ay)>5 && Math.hypot(bx,by)>5) {
-      turn(0,0,Math.atan2(ax*by-ay*bx,ax*bx+ay*by));
-    }
-  } else if (e.shiftKey) {
-    turn(0,0,(x-p.x)*gain);
-  } else {
-    turn((p.y-y)*gain,(x-p.x)*gain,0);
-  }
-  p.x=x;
-  p.y=y;
+  if (!drag || drag.id!==e.pointerId) return;
+  const dx = e.clientX-drag.x, dy = drag.y-e.clientY;
+  drag.x=e.clientX;
+  drag.y=e.clientY;
+  turn(dx*2*Math.PI/canvas.clientWidth, dy*Math.PI/canvas.clientHeight);
 });
 for (const name of ['pointerup','pointercancel','lostpointercapture']) {
-  canvas.addEventListener(name, e => pointers.delete(e.pointerId));
+  canvas.addEventListener(name, e => { if (drag?.id===e.pointerId) drag=null; });
 }
 canvas.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   switch(e.key) {
-    case 'ArrowLeft': e.shiftKey ? turn(0,0,-.12) : turn(0,-.12,0); break;
-    case 'ArrowRight': e.shiftKey ? turn(0,0,.12) : turn(0,.12,0); break;
-    case 'ArrowUp': turn(.12,0,0); break;
-    case 'ArrowDown': turn(-.12,0,0); break;
+    case 'ArrowLeft': turn(-.12,0); break;
+    case 'ArrowRight': turn(.12,0); break;
+    case 'ArrowUp': turn(0,.1); break;
+    case 'ArrowDown': turn(0,-.1); break;
     case 'Home': reset(); break;
     case '+': case '=': scale(zoom+.25); break;
     case '-': scale(zoom-.25); break;
