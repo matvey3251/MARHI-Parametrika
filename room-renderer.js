@@ -16,6 +16,7 @@ uniform vec3 room, eye, lamp;
 uniform vec4 windows;
 uniform vec4 lighting;
 uniform vec3 model;
+uniform bool cutaway;
 // Coordinates in metres. The same finish is continuous across triangle boundaries.
 float noise2(vec2 uv){return texture2D(grainMap,uv/256.).r;}
 float hash(vec2 p){return fract(sin(dot(mod(p,89.),vec2(23.41,47.51)))*19531.71);}
@@ -60,14 +61,26 @@ void main(){
  if(m==1.||m==2.){
   float fibre=(noise2(uv*385.)-.5)*.045+(cloud(uv*66.)-.5)*.05;
   float fold=clamp(surface.y,0.,1.);
-  float a=m==2.?1.:.48+.38*fold+.16*tint.r;
-  vec3 paper=tint*(.19+day*.94)*vec3(.95,.97,1.)*(.92+.08*fold);
+  float a=m==2.?1.:.32+.54*fold+.15*tint.r;
+  float edgeShade=m==1.?(.80+.2*smoothstep(0.,.39,fold)):1.;
+  vec3 paper=tint*(.19+day*.94)*vec3(.95,.97,1.)*(.84+.16*fold);
   vec3 lit=lamp*(.46+.76*a)*(.55+.45*tint.r);
-  col=paper*(1.-.67*glow)+lit*glow;
+  col=(paper*(1.-.67*glow)+lit*glow)*edgeShade;
   if(m==2.)col+=lamp*glow*.105;
   col+=fibre*finish;
  }else if(m==3.){
-  col=outlook(ray,day)+vec3(.12,.088,.052)*glow;
+  // Window reflections use the reflected view ray and planes of the room.
+  vec3 reflected=vec3(-ray.x,ray.yz);
+  float t=(windows.w-p.y)/(abs(ray.y)<.001?.001:ray.y);
+  vec2 hit=p.xz+t*reflected.xz;
+  float reflection=ramp(hit.x,model.x,.11)*ramp(hit.y,model.y,.18)*step(0.,t);
+  reflection*=.73+.27*cloud(hit*7.);
+  float mirrorWall=(w-p.x)/max(.001,reflected.x);
+  vec2 wallHit=p.yz+mirrorWall*reflected.yz;
+  float cove=ramp(wallHit.x-h+.1,.036,.056)*ramp(wallHit.y,l,.23);
+  float fresnel=.14+.26*pow(1.-abs(ray.x),3.);
+  vec3 refl=vec3(.185,.174,.146)+lamp*glow*(reflection+.83*cove+.07);
+  col=mix(outlook(ray,day),refl,fresnel*(1.-.69*day));
  }else{
   float ao=1.-.22*exp(-7.*max(0.,side))-.16*exp(-7.*max(0.,end))-.13*exp(-8.*max(0.,top))-.18*exp(-12.*abs(p.y));
   // Do not shadow the surface against itself.
@@ -84,14 +97,14 @@ void main(){
   float sky=day*(.53+.45*exp(-dx*.52)+.18*smoothstep(-l,l,-p.z));
   float falloff=max(abs(p.z)-model.y,0.);
   float dist=length(vec3(max(abs(p.x)-model.x,0.),(p.y-windows.w)*.8,falloff));
-  vec3 light=vec3(.2,.206,.24)+sky*vec3(.94,.99,1.04)+day*sun*vec3(.44,.389,.297);
+  vec3 light=vec3(.2,.206,.24)+sky*vec3(.94,.99,1.04)+day*sun*vec3(.39,.349,.27);
   light+=lamp*glow*(.135+.54*exp(-dist*.65));
   light+=lamp*glow*(.6*exp(-abs(top)*2.8)*exp(-abs(w-p.x)*1.25)+.38*exp(-abs(end)*4.-abs(top)*1.7));
   if(m==4.){
    col=mix(vec3(.77,.74,.69),oak(p.xz,.186,2.4),finish);
    float shadow=ramp(p.z,1.89,.26)*exp(-4.5*abs(w-p.x-.24));
    float foot=ramp(p.x-w+.28,.17,.06)*(exp(-24.*abs(p.z-1.625))+exp(-24.*abs(p.z+1.575)));
-   ao*=1.-.36*shadow-.29*foot;
+   if(eye.x<=w||!cutaway)ao*=1.-.36*shadow-.29*foot;
    float gloss=pow(1.-abs(ray.y),3.)*(.8+.2*noise2(p.xz*vec2(115.,2.)));
    col+=gloss*vec3(.32,.36,.41)*day*windows.z;
   }else if(m==6.||m==7.||m==9.){
@@ -107,11 +120,17 @@ void main(){
    if(m==5.)ao*=1.-.23*exp(-.85*abs(p.x))*ramp(p.z,model.y,.65);
   }else if(m==10.){
    float x=mod(p.z+.76,1.52)-.76,y=p.y-1.84;
-   float offset=sign(floor((p.z+.76)/1.52))*.175;
+   float offset=sign(floor((p.z+.76)/1.52))*.21;
    vec3 art=vec3(.916,.87,.764);
    if(length(vec2(x-offset,y-.18))<.32)art=vec3(.714,.367,.213);
    if(length(vec2(x+.28+offset,y+.566))<.591)art=vec3(.246,.309,.282);
    if(abs(x-.17+offset)<.079&&y<.156)art=vec3(.14,.155,.14);
+   if(abs(offset)<.01){
+    art=vec3(.89,.82,.71);
+    if(abs(x)<.31&&y>-.5&&y<.38)art=vec3(.19,.254,.23);
+    if(length(vec2(x+.1,y-.33))<.26)art=vec3(.84,.59,.32);
+    if(y<-.12&&x<.02)art=vec3(.55,.278,.175);
+   }
    col=mix(tint,art+.077*(noise2(uv*318.)-.5),finish);
   }else if(m==11.){
    col+=finish*.13*(noise2(uv*390.)-.5);
@@ -138,7 +157,7 @@ void main(){
  const api={active:false,cleanView:false,textured:false,begin(stage,s,view,callback){redraw=callback;const enabled=!!s.room?.enabled&&view==='model';if(enabled&&!attempted)initialise(stage);this.active=enabled&&!!gl&&!error.includes('Контекст');if(canvas)canvas.style.display=this.active?'block':'none';return this.active;},status:()=>({ready:!!gl,textured:api.textured,error}),eye};
  function color(face,s){if(face.opacity<1)return face.color||[1,1,1];if(face.room){const [a,b,c]=face.v,u=b.map((v,i)=>v-a[i]),v=c.map((q,i)=>q-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1,k=.86+.14*Math.abs((n[0]*.3+n[1]*.8+n[2]*.4)/l);return(face.color||[1,1,1]).map(v=>v*k);}
   if(face.kind===3)return [.48,.55,.63];if(face.kind===2)return [.51,.57,.66];const [a,b,c]=face.v.map(p=>CeilingEdit.warp(p,s)),u=b.map((v,i)=>v-a[i]),v=c.map((q,i)=>q-a[i]);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];if(n[1]>0)n=n.map(v=>-v);const len=Math.hypot(...n)||1,az=s.lightDirection*Math.PI/180,el=s.lightElevation*Math.PI/180,L=[Math.cos(az)*Math.cos(el),-Math.sin(el),Math.sin(az)*Math.cos(el)],dot=n.reduce((sum,v,i)=>sum+v/len*L[i],0),lit=Math.max(0,(dot+s.shadowSoftness)/(1+s.shadowSoftness)),occlusion=face.kind?.16*(1-s.shadowSoftness):0,shade=(255-s.shadowStrength*(155*(1-lit)+65*occlusion))/255;return[shade,shade,shade];}
- function triangles(faces){return faces.flatMap(f=>Array.from({length:f.v.length-2},(_,i)=>({...f,v:[f.v[0],f.v[i+1],f.v[i+2]],texture:false})));}
+ function triangles(faces){return faces.flatMap(f=>Array.from({length:f.v.length-2},(_,i)=>({...f,v:[f.v[0],f.v[i+1],f.v[i+2]],fold:f.kind===0?(i===0?[0,0,1]:[0,1,1]):null,texture:false})));}
  const materials={glass:3,floor:4,ceiling:5,panel:6,door:7,wall:8,bench:9,picture:10,seat:11,strip:12};
  function lamp(k){
   const stops=[[2200,1,.62,.3],[3000,1,.785,.536],[4000,1,.882,.732],[5000,1,.944,.865],[6500,.97,.986,1]];
@@ -148,6 +167,7 @@ void main(){
  api.render=function(faces,s,camera,W,H,dpr){if(!this.active)return;const w=Math.round(W*dpr),h=Math.round(H*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.clearColor(.91,.95,.98,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.useProgram(program);gl.uniform2f(gl.getUniformLocation(program,'uScale'),2*camera.focal(H)/W,2*camera.focal(H)/H);const near=Math.max(camera.near,Math.min(.1,camera.distance/250)),far=10000;gl.uniform2f(gl.getUniformLocation(program,'uDepth'),(far+near)/(far-near),-2*far*near/(far-near));
   const r=RoomModel.clean(s.room),panes=RoomModel.windowLayout(r),uniform=k=>gl.getUniformLocation(program,k);
   this.textured=r.textures;
+  gl.uniform1i(uniform('cutaway'),r.cutaway?1:0);
   gl.uniform3f(uniform('eye'),...eye(camera));gl.uniform3f(uniform('room'),r.width/2,r.length/2,r.height);
   gl.uniform3f(uniform('lamp'),...lamp(s.kelvin??3000));
   gl.uniform4f(uniform('windows'),(r.length-1.6)/panes.length,(panes[0].z1-panes[0].z0)/2,r.windows?1:0,3.5-s.drop);
@@ -159,9 +179,9 @@ void main(){
    const out=[];
    for(const f of faces){
     const rgb=color(f,s),id=f.room?(materials[f.material]||13):f.kind===0?1:f.kind===1?2:13;
-    for(const p of f.v){
-     const world=f.room?p:CeilingEdit.warp(p,s);
-     const fold=id===2?1:id===1?(3.5-s.drop-world[1])/Math.max(.05,s.depth):0;
+    for(let index=0;index<f.v.length;index++){
+     const p=f.v[index],world=f.room?p:CeilingEdit.warp(p,s);
+     const fold=f.fold?.[index]??(id===2?1:0);
      out.push(...camera.space(p),...world,...rgb,id,fold,f.opacity??1);
     }
    }

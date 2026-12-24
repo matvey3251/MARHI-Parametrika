@@ -21,8 +21,8 @@
     emit('ceiling:updated');
   }
   const oldSchedule = schedule;
-  schedule = function() {
-    oldSchedule();
+  schedule = function(redrawOnly) {
+    oldSchedule(redrawOnly);
     clearTimeout(historyTimer);
     if(!applyingHistory && !gesture) historyTimer = setTimeout(flushHistory, 300);
   };

@@ -14,7 +14,22 @@ for(const config of [R.defaults(),{...R.defaults(),width:2.4,length:9,height:3.7
 assert(R.defaults().width>=5&&R.defaults().length>=14);assert.equal(R.clean({textures:true,width:3,length:12,height:3.8}).textures,true);assert.equal(R.clean({width:3,length:12,height:3.8}).width,R.defaults().width);
 assert(R.mesh({...R.defaults(),textures:false}).every(f=>!f.texture));
 assert(R.clean({designVersion:2,textures:false}).textures,'Legacy untextured scenes acquire finishes');
-const {lamp}=require('../room-renderer.js');
+const {lamp,triangles}=require('../room-renderer.js');
+for(const y of [2.4,3.4]){
+ const quad={kind:0,v:[[0,2.95,0],[1,2.95,0],[.7,y,.2],[.2,y,.2]]};
+ assert.deepEqual(triangles([quad]).map(f=>f.fold),[[0,0,1],[0,1,1]],'Both variants share a continuous fold gradient');
+}
+for(const file of ['ceiling-original.html','ceiling-recesses-down.html']){
+ const html=fs.readFileSync(__dirname+'/../'+file,'utf8'),queue=[];
+ const mock={persist(){},pending:false,builds:0,draws:0,requestAnimationFrame:cb=>queue.push(cb)};
+ mock.build=()=>mock.builds++;mock.draw=()=>mock.draws++;
+ const schedule=html.match(/let geometryDirty=false;[\s\S]*?\n\}/)[0];
+ vm.runInNewContext(schedule,mock);
+ mock.schedule(true);mock.schedule(true);queue.shift()();
+ assert.deepEqual([mock.builds,mock.draws,queue.length],[0,1,0]);
+ mock.schedule(true);mock.schedule();mock.schedule(true);queue.shift()();
+ assert.deepEqual([mock.builds,mock.draws,queue.length],[1,2,0]);
+}
 assert(lamp(2200)[2]<lamp(4000)[2]&&lamp(4000)[2]<lamp(6500)[2]);
 const room=R.defaults(),windows=R.windowLayout(room),glass=R.mesh({...room,cutaway:false}).filter(f=>f.material==='glass');assert.equal(glass.length,windows.length*2);assert(glass.every(f=>f.opacity>0&&f.opacity<1));
 function containsYZ(f,y,z){const p=f.v.map(v=>[v[1],v[2]]),crosses=p.map((a,i)=>{const b=p[(i+1)%3];return(b[0]-a[0])*(z-a[1])-(b[1]-a[1])*(y-a[0]);});return (crosses.every(v=>v>=-1e-8)||crosses.every(v=>v<=1e-8))&&Math.abs((p[1][0]-p[0][0])*(p[2][1]-p[0][1])-(p[1][1]-p[0][1])*(p[2][0]-p[0][0]))>1e-8;}

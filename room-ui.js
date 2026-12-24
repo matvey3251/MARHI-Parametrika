@@ -14,10 +14,14 @@ function initialiseRoomUI(){
  const guideButton=button('Скрыть разметку',()=>{guides(RoomRenderer.cleanView);draw();});
  function guides(visible){
    RoomRenderer.cleanView=!visible;
+   syncGuides();
    guideButton.textContent=visible?'Скрыть разметку':'Показать разметку';
  }
- function syncGuides(){guideButton.hidden=!state.room?.enabled||view!=='model'||!RoomRenderer.status().ready;}
+ function syncGuides(){stage.classList.toggle('is-presenting',view==='model'&&state.room?.enabled&&RoomRenderer.cleanView);guideButton.hidden=!state.room?.enabled||view!=='model'||!RoomRenderer.status().ready;}
  window.addEventListener('ceiling:camera',syncGuides);
+ window.addEventListener('ceiling:selection',()=>{
+   if(RoomRenderer.cleanView&&api.getSelectedCell()){guides(true);draw();}
+ });
  window.addEventListener('ceiling:reset',()=>{guides(true);syncGuides();});
  stage.addEventListener('pointerdown',e=>{
    if(e.target.id==='canvas'&&e.button===0&&RoomRenderer.cleanView){guides(true);draw();}

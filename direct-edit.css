@@ -50,3 +50,15 @@ body.focused-workspace{grid-template-rows:56px 48px minmax(0,1fr)}
 @media(max-width:760px){.exact-move{top:84px}}
 @media(max-width:760px){.focused-workspace .layout{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,.8fr)}.focused-workspace .workspace{padding:0}.model-menu-body{width:270px}.edit-status{top:56px;left:14px;right:14px}.focused-workspace>header{padding:0 14px}.focused-workspace .project-nav{padding:0 10px}.focused-workspace .settings-tabs button{font-size:12px;padding:0 9px}}
 }
+
+/* The interior preview leaves the editing controls available without drawing guides. */
+.room-workspace.is-presenting .legend{display:none}
+.room-workspace .room-view-actions{align-items:center}
+.room-workspace .room-view-actions button{min-height:34px;padding:7px 11px;font-size:12px}
+.room-workspace .room-view-actions button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.room-workspace .room-view-actions button:last-child{margin-left:5px}
+@media(max-width:760px){
+ .room-workspace .room-view-actions{max-width:calc(100% - 16px);bottom:9px;right:8px;gap:4px}
+ .room-workspace .room-view-actions button{font-size:11px;min-height:32px;padding:5px 8px}
+ .room-workspace .room-view-actions button:last-child{margin-left:0}
+}
