@@ -98,19 +98,24 @@ function triangle(p,q,r,colors,buffer) {
   }
 }
 
-function renderMesh(mesh, yaw, pitch, buffer) {
+// Isometric by default. Orbit around the vertical axis only.
+const ELEVATION = Math.atan(1 / Math.SQRT2);
+const INITIAL_YAW = Math.PI / 4;
+const PLAN_DIAGONAL = Math.hypot(1.8, 8);
+function renderMesh(mesh, yaw, buffer) {
   const {w,h,depth,pixels} = buffer;
   pixels.fill(0);
   depth.fill(-Infinity);
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const cp = Math.cos(ELEVATION), sp = Math.sin(ELEVATION);
   const projected = mesh.vertices.map(([x,y,z]) => {
     const d = x*s + z*c;
     return [x*c-z*s, d*sp+y*cp, y*sp-d*cp];
   });
-  // Frame the bounding box of both shapes, so switching profiles does not shift the view.
-  const scale = buffer.zoom * Math.min(.92*w/(1.8*Math.abs(c)+8*Math.abs(s)),
-    .92*h/((1.8*Math.abs(s)+8*Math.abs(c))*sp+.64*cp));
+  // Fit the entire orbit once per viewport and manual zoom level.
+  // Never refit to the current projected width or height while rotating.
+  const scale = buffer.zoom * Math.min(.92*w/PLAN_DIAGONAL,
+    .92*h/(PLAN_DIAGONAL*sp + .64*cp));
   for (const p of projected) {
     p[0] = w/2 + scale*p[0];
     p[1] = h/2 + scale*p[1];
@@ -145,9 +150,8 @@ if (!ctx || !window.CellLayout) return;
 const modes = [...document.querySelectorAll('.modes button')];
 const links = [...document.querySelectorAll('.model')];
 const [minus, plus] = document.querySelectorAll('.magnify button');
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let meshes, buffer, queued, timer, drag, view = 0;
-let yaw = 0, pitch = 0, hoverX = 0, hoverY = 0, zoom = 1;
+let yaw = INITIAL_YAW, zoom = 1;
 
 function draw() {
   queued = 0;
@@ -163,9 +167,7 @@ function draw() {
     buffer = {w,h,image,pixels:image.data,depth:new Float32Array(w*h)};
   }
   buffer.zoom = zoom;
-  const start = Math.atan(.63 * w/h);
-  const tilt = Math.max(.12, Math.min(1.55, .57+pitch+hoverY));
-  renderMesh(meshes[view-1], start+yaw+hoverX, tilt, buffer);
+  renderMesh(meshes[view-1], yaw, buffer);
   ctx.putImageData(buffer.image,0,0);
 }
 function repaint() {
@@ -179,7 +181,7 @@ function scale(value) {
   repaint();
 }
 function reset() {
-  yaw = pitch = hoverX = hoverY = 0;
+  yaw = INITIAL_YAW;
   scale(1);
 }
 function show(index) {
@@ -190,28 +192,15 @@ function show(index) {
     meshes = [makeMesh(cells,1), makeMesh(cells,-1)];
   }
   view = index;
-  hoverX = hoverY = 0;
   photo.hidden = !!view;
   scene.hidden = !view;
   modes.forEach((button,i) => button.setAttribute('aria-pressed',String(i===view)));
   links.forEach((a,i) => a.classList.toggle('showing',i+1===view));
   if (view) {
     canvas.setAttribute('aria-label', links[view-1].querySelector('strong').textContent +
-      '. Вращение стрелками, плюс и минус для масштаба, Home для сброса.');
+      '. Вращение стрелками влево и вправо, плюс и минус для масштаба, Home для сброса.');
     repaint();
   }
-}
-function tiltAtPointer(event) {
-  if (!view || reduced.matches || event.pointerType!=='mouse' || drag) return;
-  const box = event.currentTarget.getBoundingClientRect();
-  hoverX = ((event.clientX-box.left)/box.width-.5)*.16;
-  hoverY = ((event.clientY-box.top)/box.height-.5)*.11;
-  repaint();
-}
-function neutral() {
-  if (!hoverX && !hoverY) return;
-  hoverX = hoverY = 0;
-  repaint();
 }
 modes.forEach((button,i) => button.addEventListener('click', () => show(i)));
 links.forEach((link,i) => {
@@ -221,34 +210,25 @@ links.forEach((link,i) => {
       timer = setTimeout(() => show(i+1), 140);
     }
   });
-  link.addEventListener('pointermove', e => { if (view===i+1) tiltAtPointer(e); });
-  link.addEventListener('pointerleave', () => { clearTimeout(timer); neutral(); });
+  link.addEventListener('pointerleave', () => clearTimeout(timer));
   link.addEventListener('focus', () => { if (link.matches(':focus-visible')) show(i+1); });
 });
 canvas.addEventListener('pointerdown', e => {
   if (!e.isPrimary || e.button!==0) return;
   canvas.setPointerCapture(e.pointerId);
-  yaw += hoverX;
-  pitch += hoverY;
-  neutral();
-  drag = {id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};
+  drag = {id:e.pointerId,x:e.clientX,yaw};
 });
 canvas.addEventListener('pointermove', e => {
-  if (!drag) return tiltAtPointer(e);
-  if (e.pointerId!==drag.id) return;
+  if (!drag || e.pointerId!==drag.id) return;
   yaw = drag.yaw + (e.clientX-drag.x)*Math.PI*1.35/canvas.clientWidth;
-  pitch = Math.max(-.45,Math.min(.98,drag.pitch-(e.clientY-drag.y)*2/canvas.clientHeight));
   repaint();
 });
 canvas.addEventListener('lostpointercapture', () => { drag = null; });
-canvas.addEventListener('pointerleave', neutral);
 canvas.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   switch(e.key) {
     case 'ArrowLeft': yaw -= .12; break;
     case 'ArrowRight': yaw += .12; break;
-    case 'ArrowUp': pitch = Math.min(.98,pitch+.1); break;
-    case 'ArrowDown': pitch = Math.max(-.45,pitch-.1); break;
     case 'Home': reset(); break;
     case '+': case '=': scale(zoom+.25); break;
     case '-': scale(zoom-.25); break;
