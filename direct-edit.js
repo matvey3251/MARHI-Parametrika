@@ -59,9 +59,7 @@ function initialiseDirectEdit() {
  window.addEventListener('ceiling:selection',()=>{if(api.getSelectedCell()){mode='cell';edge=-1;menu.open=false;}else {mode='off';edge=-1;}draw();});
  window.addEventListener('ceiling:reset',()=>{gesture=null;mode='off';edge=-1;hoverEdge=-1;menu.open=false;status.textContent='Исходная модель восстановлена';draw();});
  window.addEventListener('keydown',e=>{if(e.key==='Escape'){gesture=null;mode='off';edge=-1;hoverEdge=-1;api.selectCell?.(-1);status.textContent='';draw();}});
- // OBJ vertices are emitted in world coordinates, including suspension lines.
- const obj=document.getElementById('obj'),oldObj=obj.onclick;
- obj.onclick=()=>{const oldDownload=download;download=(blob,name)=>{if(name.endsWith('.obj'))blob.text().then(text=>{const out=text.replace(/^v ([^\n]+)$/gm,(_,values)=>'v '+E.warp(values.trim().split(/\s+/).map(Number),state).map(v=>v.toFixed(5)).join(' '));oldDownload(new Blob([out],{type:'text/plain'}),name);});else oldDownload(blob,name);};try{oldObj();}finally{download=oldDownload;}};
+ // The page exporter has already transformed all OBJ vertices to world space.
  api.fit();draw();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialiseDirectEdit,{once:true});else initialiseDirectEdit();

@@ -1,0 +1,143 @@
+(function(){
+ 'use strict';
+ function init(){
+  const S=Suspension,api=CeilingStudio,host=document.getElementById('suspension');
+  const panel=host.closest('[role=tabpanel]'),tab=document.getElementById(panel.getAttribute('aria-labelledby'));
+  const check=document.getElementById('cables');
+  const inverted=location.pathname.endsWith('ceiling-recesses-down.html');
+  const wrap=document.createElement('section');wrap.className='mount-navigator';
+  wrap.innerHTML='<h3>Подвесы к перекрытию</h3><p>Выберите метку на модели или номер ниже. Узел откроется в новой вкладке.</p>'+
+    '<div class="mount-matrix" aria-label="Три пары подвесов"></div>'+
+    '<p class="mount-caption">Координата Y по длине, мм</p><div class="mount-detail"></div>'+
+    '<button type="button" class="mount-focus">Показать все подвесы</button>';
+  host.before(wrap);
+  const related=document.createElement('a');
+  related.className='mount-other';related.textContent='Соединения ячеек ↗';related.href='connectors.html';related.target='_blank';related.rel='noopener';
+  host.parentElement.append(related);
+  const overlay=document.createElement('div');overlay.className='mount-overlay';stage.append(overlay);
+  const grid=wrap.querySelector('.mount-matrix'),info=wrap.querySelector('.mount-detail'),focus=wrap.querySelector('button');
+  const groups=[],mm=x=>String(Math.round(x*1000)).replace('-','−');
+  let data,points,signature='',saved=null,active=-1;
+  function highlight(i){
+   active=i;
+   for(const g of groups)for(const e of g.all)e.classList.toggle('mount-active',g.id===i);
+   if(!points)return;
+   const p=points[i];
+   const message=p?'T'+(i+1)+' · трос '+mm(p.length)+' мм · '+p.angle.toFixed(1).replace('.',',')+'° от вертикали':
+    points.some(n=>n.outside)?'Ось подвеса за пределами перекрытия. Проверьте длину комнаты.':
+    !state.cables?'Подвесы скрыты. Схемы доступны по номерам.':'Оранжевым отмечена условная зона крепления к плите.';
+   if(info.textContent!==message)info.textContent=message;
+  }
+  function link(id,cls,area){
+   const a=document.createElement('a');
+   a.className=cls;a.target='_blank';a.rel='noopener';a.title='T'+(id+1)+' · '+area+' · открыть в 3D ↗';
+   a.setAttribute('aria-label',a.title+' в новой вкладке');
+   for(const e of ['pointerenter','focus'])a.addEventListener(e,()=>highlight(id));
+   for(const e of ['pointerleave','blur'])a.addEventListener(e,()=>highlight(-1));
+   a.addEventListener('dragstart',e=>e.preventDefault());
+   return a;
+  }
+  for(let id=0;id<6;id++){
+   const num='T'+(id+1),col=id>>1;
+   const button=link(id,'mount-link','к перекрытию');
+   button.textContent=num+' ↗';button.style.gridArea=(id%2?1:2)+' / '+(col+1);
+   grid.append(button);
+   const station=document.createElement('small');if(id%2===0){station.style.gridArea='3 / '+(col+1);grid.append(station);}
+   const tag=link(id,'mount-tag','к перекрытию');tag.textContent=num;
+   const leader=document.createElement('i');leader.className='mount-lead';
+   const targets=['примыкание к плите','трос у лотка','трос у рамы'].map(label=>{
+    const a=link(id,'mount-point',label);a.tabIndex=-1;return a;
+   });
+   overlay.append(leader,...targets,tag);
+   groups.push({id,button,station,leader,tag,targets,all:[button,leader,tag,...targets]});
+  }
+  function update(){
+   const d=S.snapshot(state,inverted),sig=S.encode(d)+state.cables;
+   check.checked=state.cables;
+   if(sig===signature)return;
+   signature=sig;data=d;points=S.nodes(d);
+   for(const {id,button,tag,station,targets} of groups){
+    const p=points[id];station.textContent=mm(p.top[2]);
+    button.href=tag.href=targets[0].href=S.href(id,d);
+    targets[1].href=S.href(id,d,'rail');targets[2].href=S.href(id,d,'edge');
+    button.title='T'+(id+1)+' · длина по оси '+mm(p.length)+' мм · открыть в 3D ↗';
+   }
+   highlight(active);
+  }
+  function position(el,x,y){el.style.transform='translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)';}
+  function arrange(){
+   update();
+   const focused=!!stage.dataset.mountView;
+   const visible=state.cables&&view!=='photo'&&!stage.dataset.lampView&&!stage.classList.contains('editing-plan')&&
+    (focused||view==='plan'||!state.room?.enabled||!RoomRenderer.cleanView);
+   overlay.hidden=!visible;
+   if(!visible)return;
+   const taken=[];
+   for(const {id,tag,leader,targets} of groups){
+    const point=points[id];
+    const coords=[point.top,point.upper,point.lower].map(p=>projection(S.fixed(p)));
+    const inFrame=([x,y,z])=>z>camera.near&&x>=0&&x<=W&&y>=0&&y<=H;
+    targets.forEach((a,i)=>{
+     a.hidden=!inFrame(coords[i])||(!i&&!focused&&(!state.room?.enabled||view==='plan'));
+     if(!a.hidden)position(a,coords[i][0],coords[i][1]);
+    });
+    const [x,y]=coords[0];
+    tag.hidden=leader.hidden=!focused||!inFrame(coords[0]);
+    if(tag.hidden)continue;
+    const sign=coords[0][0]<projection(S.fixed(points[id^1].top))[0]?-1:1;
+    let tx=Math.min(W-24,Math.max(24,x+sign*25)),ty=Math.min(H-28,Math.max(24,y-36));
+    for(let n=0;n<12&&taken.some(([a,b])=>Math.abs(a-tx)<46&&Math.abs(b-ty)<35);n++){
+     ty+=ty<y? -36:36;
+     if(ty<20)ty=y+40;
+     if(ty>H-20){ty=24;tx=Math.max(22,Math.min(W-22,tx+sign*48));}
+    }
+    taken.push([tx,ty]);position(tag,tx,ty);
+    leader.style.width=Math.hypot(tx-x,ty-y)+'px';
+    leader.style.transform='translate('+x+'px,'+y+'px) rotate('+Math.atan2(ty-y,tx-x)+'rad)';
+   }
+  }
+  const original=draw;
+  draw=function(){original();arrange();};
+  function fit(){
+   const pts=faces.flatMap(f=>f.v).concat(RoomModel.supportParts(state.room,CeilingEdit.support(state).span).flatMap(p=>[S.fixed(p.lo),S.fixed(p.hi)]));
+   camera.fit(pts,W,H,.78);
+  }
+  function enter(){
+   if(panel.hidden||!state.cables)return;
+   if(!saved){
+    saved={view,yaw:camera.yaw,pitch:camera.pitch,target:camera.target.slice(),distance:camera.distance,lamp:stage.dataset.lampView,
+      label:document.getElementById('viewlabel').textContent};
+    api.selectCell(-1);
+    document.querySelector('[data-view=model]').click();
+   }
+   stage.dataset.mountView='on';
+   camera.yaw=-1.08;camera.pitch=.50;fit();draw();
+   focus.textContent='Вписать все подвесы';
+  }
+  function leave(restore=true){
+   if(!saved)return;
+   const prev=saved;saved=null;
+   delete stage.dataset.mountView;
+   focus.textContent='Показать все подвесы';
+   if(restore){
+    if(prev.view!==view)document.querySelector('[data-view='+prev.view+']')?.click();
+    if(prev.lamp&&state.selective)stage.dataset.lampView=prev.lamp;
+    Object.assign(camera,{yaw:prev.yaw,pitch:prev.pitch,target:prev.target,distance:prev.distance});
+    document.getElementById('viewlabel').textContent=prev.label;
+   }
+   draw();window.dispatchEvent(new CustomEvent('ceiling:camera'));
+  }
+  focus.onclick=()=>{if(!state.cables)api.setVisibility('cables',true);enter();};
+  check.addEventListener('change',()=>state.cables?enter():leave());
+  new MutationObserver(()=>{if(panel.hidden)leave();else if(!saved)enter();}).observe(panel,{attributes:true,attributeFilter:['hidden']});
+  new ResizeObserver(()=>{if(saved&&W>1&&H>1){fit();draw();}}).observe(stage);
+  for(const b of document.querySelectorAll('[data-view],.room-view-actions button,[data-orientation]'))b.addEventListener('click',()=>{if(stage.dataset.mountView)leave();},true);
+  document.getElementById('camera-reset').addEventListener('click',e=>{if(saved){e.stopImmediatePropagation();fit();draw();}},true);
+  window.addEventListener('ceiling:reset',()=>leave(false));
+  window.addEventListener('ceiling:updated',()=>{if(!state.cables&&saved)leave();update();});
+  const jump=()=>{if(location.hash==='#mounts'){tab.click();if(!saved)enter();}};
+  window.addEventListener('hashchange',jump);
+  arrange();requestAnimationFrame(()=>requestAnimationFrame(jump));
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();

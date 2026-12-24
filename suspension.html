@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FORMA · Узел подвеса</title>
+<meta name="theme-color" content="#f1f5fb">
+<link rel="stylesheet" href="theme.css?v=blue-1">
+<link rel="stylesheet" href="suspension-view.css?v=1">
+<script src="theme.js?v=blue-1"></script>
+<script defer src="room-model.js?v=mounts1"></script>
+<script defer src="ceiling-design.js?v=lamps2"></script>
+<script defer src="ceiling-edit-geometry.js?v=lamps1"></script>
+<script defer src="suspension.js?v=1"></script>
+<script defer src="suspension-view.js?v=1"></script>
+</head>
+<body class="joint-sheet">
+<header><a class="wordmark" href="index.html">FORMA<span>.</span></a><span class="crumb">Конструкция &nbsp; / &nbsp; Подвесы</span>
+<a id="back" href="ceiling-original.html#mounts">К модели потолка</a></header>
+<main id="sheet">
+<section class="drawing" aria-label="Интерактивная аксонометрия">
+ <nav id="views" aria-label="Участок подвеса">
+  <button data-view="full">Весь подвес</button><button data-view="top">У плиты</button>
+  <button data-view="rail">У лотка</button><button data-view="edge">У рамы</button>
+ </nav>
+ <div id="viewport">
+  <svg id="figure" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Схема подвеса в 3D. Вращайте стрелками, масштаб меняется плюсом и минусом, Home возвращает исходный вид." tabindex="0"></svg>
+ </div>
+ <div class="foot">
+  <button aria-pressed="false" id="explode">Разнести детали</button>
+  <span>Вращайте мышью · колесо меняет масштаб</span>
+  <div class="tools"><button id="out" aria-label="Отдалить">−</button><button id="home" title="Вернуть ракурс" aria-label="Вернуть ракурс">⟲</button><button id="in" aria-label="Приблизить">+</button></div>
+ </div>
+</section>
+<aside>
+ <div id="model"></div>
+ <h1>Подвес <span id="code"></span></h1>
+ <nav id="positions" aria-label="Номер подвеса"></nav>
+ <h2 id="caption"></h2>
+ <p id="description"></p>
+ <dl id="values"></dl>
+ <section class="coordinates">
+  <h2>Координаты, мм</h2>
+  <table><thead><tr><th>Точка</th><th>X</th><th>Y</th><th>Z</th></tr></thead><tbody id="xyz"></tbody></table>
+  <p>X и Y от центра исходной модели. Y вдоль потолка, Z от пола.</p>
+ </section>
+ <div class="notice"><strong>Эскизный узел</strong><p id="warning">Тип анкеров, отверстия и зажимы не заданы. Несущая способность не проверена. Для монтажа нужен расчёт.</p></div>
+ <button type="button" id="copy">Скопировать ссылку на узел</button>
+ <output id="copied" aria-live="polite"></output>
+ <input id="url" aria-label="Ссылка на узел" readonly hidden>
+ <a href="connectors.html" class="other">Соединения ячеек ↗</a>
+</aside>
+</main>
+<p id="error" role="alert" hidden>Не удалось прочитать геометрию по этой ссылке. Выберите подвес заново в <a href="ceiling-original.html#mounts">конфигураторе</a>.</p>
+</body></html>

@@ -4,7 +4,25 @@
  function clean(value){const r=defaults();for(const [key,min,max]of [['width',3.6,8],['length',10,24],['height',3.8,6]])if(Number.isFinite(value?.[key]))r[key]=Math.max(min,Math.min(max,value.designVersion===2?value[key]:Math.max(r[key],value[key])));for(const key of ['enabled','cutaway','windows'])if(typeof value?.[key]==='boolean')r[key]=value[key];if(value?.finishVersion===1&&typeof value.textures==='boolean')r.textures=value.textures;return r;}
  function windowLayout(input){const r=clean(input),count=Math.max(3,Math.round(r.length/3)),margin=.8,pitch=(r.length-2*margin)/count,width=Math.min(2.1,pitch*.76);return Array.from({length:count},(_,i)=>({z0:-r.length/2+margin+i*pitch+(pitch-width)/2,z1:-r.length/2+margin+i*pitch+(pitch+width)/2,bottom:.6,top:r.height-.4}));}
  const point=p=>Object.assign(p,{room:true});
- function mesh(input,eye=[0,5,-10],supportSpan=8){const r=clean(input),w=r.width/2,l=r.length/2,h=r.height,faces=[];const hide=side=>r.cutaway&&({left:eye[0]<-w,right:eye[0]>w,back:eye[2]>l,front:eye[2]<-l,roof:eye[1]>h,floor:eye[1]<0}[side]);
+ // Shared model of the six suspension axes. "joint" is a reserved volume,
+ // not an anchor, a hole pattern or a fabrication component.
+ function supportParts(input,span=8,visible=true){
+  const {height:h,width}=clean(input),parts=[];
+  for(const [row,z] of [-span/2+.2,0,span/2-.2].entries()){
+   const add=(key,id,x,y0,y1,dx,dz,color)=>parts.push({key,id,row,lo:[x-dx,y0,z-dz],hi:[x+dx,y1,z+dz],color});
+   add('beam',null,0,h-.15,h-.025,width/2,.07,[.91,.93,.95]);
+   if(!visible)continue;
+   for(const [side,x] of [-.18,.18].entries()){
+    const id=row*2+side;
+    add('joint',id,x,h-.025,h,.055,.055,[.83,.56,.27]);
+    add('head',id,x,h-.165,h-.15,.055,.055,[.55,.59,.63]);
+    add('rod',id,x,3.55,h-.165,.011,.011,[.52,.57,.62]);
+    add('foot',id,x,3.55,3.565,.04,.045,[.52,.57,.62]);
+   }
+  }
+  return parts;
+ }
+ function mesh(input,eye=[0,5,-10],supportSpan=8,visible=true){const r=clean(input),w=r.width/2,l=r.length/2,h=r.height,faces=[];const hide=side=>r.cutaway&&({left:eye[0]<-w,right:eye[0]>w,back:eye[2]>l,front:eye[2]<-l,roof:eye[1]>h,floor:eye[1]<0}[side]);
   function quad(v,material='wall',color=[.9,.9,.88],side='',texture=true){if(hide(side))return;const p=v.map(point);for(const ids of (material==='floor'?[[0,2,1],[0,3,2]]:[[0,1,2],[0,2,3]]))faces.push({v:ids.map(i=>p[i]),color,texture:r.textures&&['wall','door','floor','bench','ceiling','seat','picture','panel'].includes(material),opacity:material==='glass'?.91:1,room:true,material,kind:4,side});}
   function box(x0,y0,z0,x1,y1,z1,material,color,side='',texture=true,skipTop=false){const p=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];for(const ids of [[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]])if(!(skipTop&&ids[0]===3))quad(ids.map(i=>p[i].slice()),material,color,side,texture);}
   // The near end is an open entrance. Cutaway hides only the camera-side shell.
@@ -40,14 +58,11 @@
   box(w-.08,h-.12,-l,w-.02,h-.08,l,'strip',[1,.92,.72],'right');
   box(w-.49,.46,-1.89,w-.075,.523,1.89,'seat',[.61,.54,.44],'right');
   box(w-.5,.4,-1.9,w-.07,.46,1.9,'bench',[.69,.67,.61],'right',false);for(const z of [-1.6,1.6])box(w-.44,0,z,w-.13,.4,z+.055,'bench-base',[.32,.37,.38],'right',false);
-  for(const z of [-supportSpan/2+.2,0,supportSpan/2-.2]){
-   box(-w,h-.15,z-.07,w,h-.025,z+.07,'beam',[.94,.95,.93]);
-   for(const x of [-.18,.18]){box(x-.055,h-.165,z-.055,x+.055,h-.15,z+.055,'metal',[.55,.59,.63],'',false);box(x-.011,3.55,z-.011,x+.011,h-.165,z+.011,'metal',[.52,.57,.62],'',false);box(x-.04,3.55,z-.045,x+.04,3.565,z+.045,'metal',[.52,.57,.62],'',false);}
-  }
+  for(const p of supportParts(r,supportSpan,visible))box(...p.lo,...p.hi,p.key==='beam'?'beam':'metal',p.color,'',false);
 
   return faces;
  }
  function bounds(input){const r=clean(input);return[-r.width/2-.12,r.width/2+.12].flatMap(x=>[-.15,r.height+.16].flatMap(y=>[-r.length/2,r.length/2+.12].map(z=>point([x,y,z]))));}
  function cableMesh(a,b){const out=[],d=b.map((v,i)=>v-a[i]),len=Math.hypot(...d);if(len<1e-8)return out;const n=d.map(v=>v/len),ref=Math.abs(n[1])<.9?[0,1,0]:[1,0,0],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],v=cross(n,ref),vl=Math.hypot(...v),u=v.map(t=>t/vl),w=cross(n,u);const ring=(p,i)=>point(p.map((q,j)=>q+.002*(u[j]*Math.cos(i*Math.PI/4)+w[j]*Math.sin(i*Math.PI/4))));for(let i=0;i<8;i++){const q=[ring(a,i),ring(b,i),ring(b,i+1),ring(a,i+1)];for(const k of [[0,1,2],[0,2,3]])out.push({v:k.map(i=>q[i]),room:true,kind:4,color:[.35,.4,.46],texture:false});}return out;}
- root.RoomModel={defaults,clean,mesh,bounds,windowLayout,cableMesh};if(typeof module!=='undefined')module.exports=root.RoomModel;
+ root.RoomModel={supportParts,defaults,clean,mesh,bounds,windowLayout,cableMesh};if(typeof module!=='undefined')module.exports=root.RoomModel;
 })(globalThis);

@@ -1,0 +1,213 @@
+(function(){
+ 'use strict';
+ const S=Suspension,$=id=>document.getElementById(id);
+ const params=new URLSearchParams(location.search);
+ const def=S.snapshot({width:1.8,length:8,drop:.55});
+ const data=location.hash?S.decode(location.hash.slice(1)):def;
+ const node=params.get('node')||'T1';
+ if(!data||!/^T[1-6]$/.test(node)){$('sheet').hidden=true;$('error').hidden=false;return;}
+ const nodes=S.nodes(data),r=data.r,figure=$('figure'),buttons=[...document.querySelectorAll('#views button')];
+ const num=(n,d=1)=>Number(n.toFixed(d)).toLocaleString('ru-RU',{maximumFractionDigits:d,useGrouping:false}).replace('-','−');
+ const mm=v=>num(v*1000),dim=v=>mm(v)+' мм';
+ let id=+node[1]-1,part=buttons.some(b=>b.dataset.view===params.get('view'))?params.get('view'):'top';
+ let exploded=params.get('spread')==='1',yaw,pitch,zoom,drag;
+ const base='ceiling-'+(data.recess?'recesses-down':'original')+'.html#mounts';
+ $('back').href=base;
+ $('model').textContent=(data.recess?'Ниши':'Выступы')+'  /  '+(location.hash?'Из проекта':'Базовая модель');
+ const L=(i,v=part)=>S.href(i,data,v).replace('#',exploded?'&spread=1#':'#');
+ const slots=nodes.map((_,i)=>{
+  const a=document.createElement('a');a.textContent='T'+(i+1);a.title='Подвес T'+(i+1);$('positions').append(a);
+  a.onclick=e=>{if(e.ctrlKey||e.shiftKey||e.metaKey||e.altKey)return;e.preventDefault();id=i;update();};
+  return a;
+ });
+ function details(){
+  const p=nodes[id],t='T'+(id+1),height=r.height;
+  document.title='FORMA · Подвес '+t+' · '+(data.recess?'Ниши':'Выступы');
+  $('code').textContent=t;
+  const content={
+   top:['Примыкание к перекрытию','Штриховка показывает зазор между плитой и поперечной балкой. В этой зоне нужно спроектировать крепление.',
+    [['Низ плиты',dim(height)],['Зазор', '25 мм'],['Сечение балки','140 × 125 мм'],['Пластина под балкой','110 × 110 × 15 мм']]],
+   full:['От плиты до контура','Показан один из двух подвесов на поперечной балке. Длина троса измерена по оси между точками модели, без припусков.',
+    [['Перепад от плиты',dim(height-p.lower[1])],['Смещение троса в плане',dim(p.offset)],['Длина троса по оси',dim(p.length)],['Угол от вертикали',num(p.angle)+'°']]],
+   rail:['Тяга и лоток','Пластина расположена над пересечением профилей. Начало наклонного троса задано на нижней плоскости лотка. Наконечник ещё не выбран.',
+    [['Сечение тяги','22 × 22 мм'],['Тяга между пластинами',dim(height-.165-3.565)],['Нижняя пластина','80 × 90 × 15 мм'],['Профиль лотка','50 × 50 мм']]],
+   edge:['Подвес у контура','Окружностью отмечена точка на кромке после всех перемещений. В модели задана только ось рамы. Сечение и зажим предстоит определить.',
+    [['Отметка кромки',dim(p.lower[1])],['Перепад от лотка',dim(p.rise)],['Длина троса по оси',dim(p.length)],['Угол от вертикали',num(p.angle)+'°']]]
+  }[part];
+  $('caption').textContent=content[0];$('description').textContent=content[1];
+  $('values').innerHTML=content[2].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('');
+  $('xyz').innerHTML=[['Плита',p.top],['Лоток',p.upper],['Контур',p.lower]].map(([k,v])=>'<tr><th scope="row">'+k+'</th>'+[v[0],v[2],v[1]].map(n=>'<td>'+mm(n)+'</td>').join('')+'</tr>').join('');
+  $('warning').textContent=(p.outside?'Ось за границей плиты. Измените длину комнаты. ':'')+'Тип анкеров, отверстия и зажимы не заданы. Несущая способность не проверена. Для монтажа нужен расчёт.';
+  slots.forEach((a,i)=>{a.href=L(i);a.setAttribute('aria-current',String(i===id));});
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(part===b.dataset.view)));
+  $('explode').hidden=part==='edge';
+  $('explode').textContent=exploded?'Собрать детали':'Разнести детали';
+  $('explode').setAttribute('aria-pressed',String(exploded));
+  $('copied').textContent='';$('url').hidden=true;
+ }
+ const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,n)=>a.map(v=>v*n),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+ const mid=(a,b)=>mul(add(a,b),.5);
+ const palettes={
+  slab:['#acb8c5','#c6d0dc','#a2b1c2','#e1e8ed','#bac7d6','#d7dfe7'],
+  beam:['#48617f','#7191b0','#435b79','#9ab0cb','#617d9d','#829ebc'],
+  metal:['#6d87a5','#92aac1','#4d698c','#d2e0eb','#93a8c0','#b1c6d9'],
+  rod:['#354f75','#6688ae','#35517a','#b0c6d8','#486992','#7e9fc1'],
+  joint:Array(6).fill('url(#hatch)')
+ };
+ function geometry(){
+  const n=nodes[id],h=r.height,[x,,z]=n.top,boxes=[],labels=[],lines=[],rings=[],fit=[];
+  const sep=exploded&&part!=='edge'?(part==='full'?.085:.055):0;
+  const shifts={slab:3,joint:2,beam:1,head:0,rod:-1,foot:-2,rail:-3,wire:-4};
+  const shift=(point,key)=>add(point,[0,sep*shifts[key],0]);
+  const label=(title,p,side='l',hot=false)=>labels.push({title,p,side,hot});
+  function box(key,lo,hi,palette){
+   const b={key,lo:shift(lo,key),hi:shift(hi,key)};b.faces=S.box(b);b.palette=palettes[palette]||palettes.metal;
+   boxes.push(b);fit.push(...b.faces.flatMap(f=>f.v));return mid(b.lo,b.hi);
+  }
+  function line(a,b,style){lines.push({a,b,style});fit.push(a,b);}
+  const parts=RoomModel.supportParts(r,data.span).filter(b=>b.row===n.row&&(b.id===id||b.id===null));
+  const top=part==='top',rail=part==='rail',full=part==='full',edge=part==='edge';
+  if(top||full){
+   if(!n.outside){
+    const c=box('slab',[x-.24,h,Math.max(-r.length/2,z-.16)],[x+.24,h+.16,Math.min(r.length/2,z+.16)],'slab');
+    label('Перекрытие',c,'l');
+   }
+  }
+  for(const p of parts){
+   const {key,lo,hi}=p;
+   if(!full&&((top&&key==='foot')||(rail&&!['foot','rod'].includes(key))||edge))continue;
+   if(key==='beam'){lo[0]=x-.32;hi[0]=x+.32;}
+   if(key==='rod'){
+    lo[1]=Math.max(3.565,top?h-.33:3.565);
+    if(rail)hi[1]=Math.min(h-.165,3.755);
+   }
+   const c=box(key,lo,hi,key);
+   if(key==='joint')label('Зазор 25 мм',c,'r',true);
+   if(key==='beam')label('Балка',add(c,[-.17,0,0]),'l');
+   if(key==='head'&&top)label('Пластина',c,'r');
+   if(key==='rod')label('Тяга',c,'l');
+   if(key==='foot'&&rail)label('Пластина',c,'r');
+  }
+  const along=sub(n.lower,n.upper);
+  if(full||rail){
+   const z0=Math.max(-data.span/2-.2,z-.21),z1=Math.min(data.span/2+.2,z+.21);
+   const lo=Math.max(-.25,x-.22),hi=Math.min(.25,x+.22);
+   // Split the crossing into non-overlapping solids at the same elevation.
+   box('rail',[x-.025,3.5,z0],[x+.025,3.55,z1],'beam');
+   box('rail',[lo,3.5,z-.025],[x-.025,3.55,z+.025],'beam');
+   box('rail',[x+.025,3.5,z-.025],[hi,3.55,z+.025],'beam');
+   label('Лоток',shift([x,3.525,z+.13],'rail'),'r');
+  }
+  if(!top){
+   const len=n.length;
+   const a=shift(edge?sub(n.lower,mul(along,Math.min(1,.32/len))):n.upper,'wire');
+   const b=shift(rail?add(n.upper,mul(along,Math.min(1,.23/len))):n.lower,'wire');
+   line(a,b,'rope');
+   if(!edge){rings.push(a);if(rail)label('Начало троса',a,'l',true);}
+   if(!rail){
+    const c=data.corners[id%2],d=data.corners[3-id%2];
+    const trim=p=>add(b,mul(sub(p,n.lower),Math.min(1,.245/(Math.hypot(...sub(p,n.lower))||1))));
+    const start=trim(c),end=trim(d);
+    line(start,end,'edge');rings.push(b);
+    label(edge?'Узел на раме':'Контур',b,'r',true);
+    if(edge)label('Ось рамы',start,'l');
+   }
+   label('Трос',mid(a,b),'l');
+  }
+  if(sep){
+   const a=top||full?[x,h+3*sep,z]:[x,3.7-sep,z];
+   const b=top?[x,h-.33-sep,z]:[x,3.5-4*sep,z];
+   lines.push({a,b,style:'axis'});
+  }
+  return {boxes,labels,lines,rings,fit};
+ }
+ function paint(){
+  const w=figure.clientWidth,h=figure.clientHeight;
+  if(w<20||h<20)return;
+  const {boxes,labels,lines,rings,fit}=geometry();
+  const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+  const towards=[sy*cp,sp,cy*cp],right=[cy,0,-sy],down=[sy*sp,-cp,cy*sp];
+  const raw=p=>[dot(p,right),dot(p,down)];
+  const range=a=>[Math.min(...a),Math.max(...a)];
+  const xy=fit.map(raw),[xmin,xmax]=range(xy.map(v=>v[0])),[ymin,ymax]=range(xy.map(v=>v[1]));
+  const small=w<600,font=w<410?10:small?11:13,margin=Math.min(w*.26,small?91:157);
+  const scale=zoom*Math.min((w-2*margin)/Math.max(xmax-xmin,.045),(h-(small?54:92))/Math.max(ymax-ymin,.045));
+  const project=p=>[w/2+(dot(p,right)-(xmax+xmin)/2)*scale,h/2+(dot(p,down)-(ymax+ymin)/2)*scale];
+  const coord=p=>p.map(x=>+x.toFixed(2)).join(',');
+  const svg=['<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="7" height="7" fill="#ffdfae"/><path d="M0 0V7" stroke="#ba6219" stroke-width="2.6"/></pattern></defs>'];
+  function path(a,b,style){svg.push('<path d="M'+coord(project(a))+' L'+coord(project(b))+'" fill="none" '+style+'/>');}
+  const strokes=()=>{
+   for(const {a,b,style} of lines){
+    if(style==='axis')continue;
+    const edge=style==='edge',width=Math.max(2.4,Math.min(10,scale*.004));
+    path(a,b,'stroke-linecap="round" stroke="'+(edge?'#5279aa':'#354c6a')+'" stroke-width="'+(edge?4:width)+'"');
+    if(!edge)path(a,b,'stroke="#aabed2" stroke-width="'+(width*.36)+'"');
+   }
+   for(const p of rings){
+    const [x,y]=project(p);
+    svg.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#fff3e1" stroke="#b75b16" stroke-width="2"/><circle cx="'+x+'" cy="'+y+'" r="3" fill="#b75b16"/>');
+   }
+  };
+  if(sp>=0)strokes();
+  // Vertically disjoint parts are drawn bottom-to-top when looking down.
+  boxes.sort((a,b)=>a.key===b.key?dot(sub(mid(a.lo,a.hi),mid(b.lo,b.hi)),towards):(a.lo[1]+a.hi[1]-b.lo[1]-b.hi[1])*(sp<0?-1:1));
+  for(const box of boxes){
+   for(const [i,f] of box.faces.entries()){
+    if(towards[[2,1,0][i>>1]]*(i%2?1:-1)<1e-8)continue;
+    svg.push('<polygon points="'+f.v.map(v=>coord(project(v))).join(' ')+'" fill="'+box.palette[i]+'" stroke="'+(box.key==='joint'?'#bb6a23':'#2f496a')+'" stroke-width=".85" stroke-linejoin="round"/>');
+   }
+  }
+  if(sp<0)strokes();
+  for(const l of lines)if(l.style==='axis')path(l.a,l.b,'class="axis"');
+  for(const side of ['l','r']){
+   const left=side==='l',offset=small?8:26;
+   const callouts=labels.filter(l=>l.side===side).map(l=>({...l,pt:project(l.p)})).filter(({pt:[x,y]})=>x>=0&&x<=w&&y>=0&&y<=h).sort((a,b)=>a.pt[1]-b.pt[1]);
+   let last=-20;
+   for(const [i,l] of callouts.entries()){
+    const step=font+14;
+    const [x,y]=l.pt;
+    let yy=Math.min(h-15-(callouts.length-i-1)*step,Math.max(14,last+step,y));
+    last=yy;
+    const tx=left?offset:w-offset,anchor=left?'start':'end',stub=left?margin-6:w-margin+6;
+    const hot=l.hot?'#c16b25':'var(--wire)';
+    svg.push('<path class="leader" d="M'+coord([x,y])+' L'+coord([stub,yy])+' H'+tx+'" style="stroke:'+hot+'"/>'+
+     '<circle cx="'+x+'" cy="'+y+'" r="3.3" stroke="white" fill="'+hot+'"/>'+
+     '<text class="callout" x="'+tx+'" y="'+(yy-6)+'" text-anchor="'+anchor+'" font-size="'+font+'">'+l.title+'</text>');
+   }
+  }
+  figure.setAttribute('viewBox','0 0 '+w+' '+h);
+  figure.innerHTML=svg.join('');
+ }
+ function reset(){
+  const a=nodes[id],dx=a.lower[0]-a.upper[0],dz=a.lower[2]-a.upper[2];
+  yaw=part==='full'?(Math.atan2(-dz,dx)+(id%2?-.4:.4)):part==='edge'?(id%2?-.77:.77):-.64;
+  pitch=part==='top'?-.31:part==='full'?.28:part==='edge'?.47:.36;
+  zoom=1;paint();
+ }
+ function update(){
+  history.replaceState(null,'',L(id));details();reset();
+ }
+ function changeZoom(factor){zoom=Math.min(6,Math.max(.5,zoom*factor));paint();}
+ function orbit(x,y){yaw+=x;pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,pitch+y));paint();}
+ for(const b of buttons)b.onclick=()=>{part=b.dataset.view;update();};
+ $('explode').onclick=()=>{exploded=!exploded;history.replaceState(null,'',L(id));details();paint();};
+ $('home').onclick=reset;$('out').onclick=()=>changeZoom(.8);$('in').onclick=()=>changeZoom(1.25);
+ $('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(location.href);$('copied').textContent='Ссылка скопирована';}
+  catch{const input=$('url');input.hidden=false;input.value=location.href;input.select();$('copied').textContent='Скопируйте выделенную ссылку';}
+ };
+ figure.addEventListener('pointerdown',e=>{
+  if(drag||e.button!==0)return;
+  figure.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+ });
+ figure.addEventListener('pointermove',e=>{
+  if(drag?.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;orbit(-dx*.009,dy*.009);
+ });
+ figure.onlostpointercapture=figure.onpointerup=figure.onpointercancel=e=>{if(drag?.id===e.pointerId)drag=null;};
+ figure.onwheel=e=>{e.preventDefault();changeZoom(e.deltaY<0?1.12:1/1.12);};
+ figure.onkeydown=e=>{
+  const action={ArrowLeft:()=>orbit(-.15,0),ArrowRight:()=>orbit(.15,0),ArrowUp:()=>orbit(0,.15),ArrowDown:()=>orbit(0,-.15),Home:reset,'+':()=>changeZoom(1.25),'=':()=>changeZoom(1.25),'-':()=>changeZoom(.8)}[e.key];if(typeof action==='function'){e.preventDefault();action();}
+ };
+ details();reset();new ResizeObserver(paint).observe(figure);
+})();

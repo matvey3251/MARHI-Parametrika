@@ -212,7 +212,7 @@ void main(){
   gl.uniform4f(uniform('windows'),(r.length-1.6)/panes.length,(panes[0].z1-panes[0].z0)/2,r.windows?1:0,3.5-s.drop);
   gl.uniform4f(uniform('lighting'),(s.daylight??78)/100,(s.glow??72)/100,r.textures?1:0,.51*Math.sin(s.lightDirection*Math.PI/180));
   gl.uniform3f(uniform('model'),s.width/2,s.length/2,.22+.56*Math.sin(s.lightElevation*Math.PI/180));
-  const all=triangles(faces).concat(RoomModel.mesh(s.room,eye(camera),CeilingEdit.support(s).span));if(s.cables)for(const cable of CeilingEdit.cables(s))all.push(...RoomModel.cableMesh(CeilingEdit.warp(cable.upper,s),CeilingEdit.warp(cable.lower,s)));
+  const all=triangles(faces).concat(RoomModel.mesh(s.room,eye(camera),CeilingEdit.support(s).span,s.cables));if(s.cables)for(const cable of CeilingEdit.cables(s))all.push(...RoomModel.cableMesh(CeilingEdit.warp(cable.upper,s),CeilingEdit.warp(cable.lower,s)));
   function submit(data,mode){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);for(const [name,size,offset]of [['aPosition',3,0],['aWorld',3,3],['aColor',3,6],['aMaterial',1,9],['aFold',1,10],['aOpacity',1,11]]){const a=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,size,gl.FLOAT,false,48,offset*4);}gl.drawArrays(mode,0,data.length/12);}
   function data(faces){
    const out=[];

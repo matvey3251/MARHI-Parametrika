@@ -1,0 +1,28 @@
+.mount-navigator{padding:0 0 18px;margin:0 0 18px;border-bottom:1px solid var(--line);font-size:13px;line-height:1.45;color:var(--muted)}
+.mount-navigator h3{margin:0;color:var(--ink);font-size:16px;font-weight:600;letter-spacing:-.25px}
+.mount-navigator p{margin:6px 0 14px}
+.mount-matrix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;position:relative}
+.mount-matrix small,.mount-navigator .mount-caption{font-variant-numeric:tabular-nums;font-size:12px;text-align:center}
+.mount-navigator .mount-caption{margin:1px 0 13px}
+.mount-link,.mount-focus,.mount-tag,.mount-other{display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:7px;border:1px solid var(--line);text-decoration:none;font:600 13px 'Segoe UI',sans-serif;cursor:pointer;background:var(--surface);color:var(--sage)}
+.mount-link{background:var(--paper)}
+.mount-link:focus-visible,.mount-focus:focus-visible,.mount-tag:focus-visible,.mount-other:focus-visible{outline:3px solid #ed944c;outline-offset:2px}
+.mount-detail{min-height:46px;color:var(--ink);font-size:12px;line-height:1.45}
+.mount-detail:before{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 6px 1px 0;background:#d67c2e;content:''}
+.mount-focus{width:100%;background:#255a9c;color:white;border:0}
+.mount-link.mount-active,.mount-focus:hover,.mount-other:hover{background:#1c477e;color:white}
+.mount-other{margin:18px 0 8px;font-weight:500}
+.mount-overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.mount-overlay[hidden],.mount-overlay [hidden],.stage.editing-plan .mount-overlay{display:none!important}
+.mount-overlay>*{position:absolute;top:0;left:0;will-change:transform}
+.mount-tag,.mount-point{pointer-events:auto;user-select:none;touch-action:manipulation}
+.mount-tag{background:#1b487e;color:white;font-size:13px;line-height:1;width:40px;height:30px;min-height:0;margin:-15px 0 0 -20px;border-radius:20px;box-shadow:0 2px 6px #142b5026;z-index:2;border:1.5px solid white}
+.mount-point{width:16px;height:16px;margin:-8px 0 0 -8px;display:grid;place-items:center;border-radius:50%}
+.mount-point:after{content:'';border-radius:50%;width:7px;height:7px;border:1.5px solid white;background:#255487;box-shadow:0 1px 3px #03143066;opacity:0}
+.mount-lead{height:1px;background:#1a477ec9;transform-origin:0 50%}
+.stage[data-mount-view] .mount-point{width:25px;height:25px;margin:-12.5px 0 0 -12.5px}
+.stage[data-mount-view] .mount-point:after,.mount-point.mount-active:after{opacity:1}
+.mount-overlay .mount-tag.mount-active,.mount-overlay .mount-lead.mount-active,.mount-overlay .mount-point.mount-active:after{background:#bb530f}
+.stage[data-mount-view] .mount-point[title*="плите"]:after{background:#d97525;width:10px;height:10px}
+.stage[data-mount-view] .room-view-actions button:last-child{display:none}
+@media(max-width:760px){.mount-navigator{margin-bottom:10px;padding-bottom:10px}.mount-detail{min-height:27px}.mount-navigator p{margin:3px 0 8px}.mount-navigator .mount-caption{margin-bottom:7px}}
