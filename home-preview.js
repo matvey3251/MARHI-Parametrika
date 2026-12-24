@@ -98,16 +98,18 @@ function triangle(p,q,r,colors,buffer) {
   }
 }
 
-// Isometric by default. Orbit around the vertical axis only.
-const ELEVATION = Math.atan(1 / Math.SQRT2);
+// Isometric at reset. Yaw and elevation are independent of zoom.
+const INITIAL_PITCH = Math.atan(1 / Math.SQRT2);
 const INITIAL_YAW = Math.PI / 4;
 const PLAN_DIAGONAL = Math.hypot(1.8, 8);
-function renderMesh(mesh, yaw, buffer) {
+const ORBIT_HEIGHT = Math.hypot(PLAN_DIAGONAL, .64);
+const clampPitch = value => Math.max(-Math.PI/2, Math.min(Math.PI/2, value));
+function renderMesh(mesh, yaw, pitch, buffer) {
   const {w,h,depth,pixels} = buffer;
   pixels.fill(0);
   depth.fill(-Infinity);
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  const cp = Math.cos(ELEVATION), sp = Math.sin(ELEVATION);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
   const projected = mesh.vertices.map(([x,y,z]) => {
     const d = x*s + z*c;
     return [x*c-z*s, d*sp+y*cp, y*sp-d*cp];
@@ -115,7 +117,7 @@ function renderMesh(mesh, yaw, buffer) {
   // Fit the entire orbit once per viewport and manual zoom level.
   // Never refit to the current projected width or height while rotating.
   const scale = buffer.zoom * Math.min(.92*w/PLAN_DIAGONAL,
-    .92*h/(PLAN_DIAGONAL*sp + .64*cp));
+    .92*h/ORBIT_HEIGHT);
   for (const p of projected) {
     p[0] = w/2 + scale*p[0];
     p[1] = h/2 + scale*p[1];
@@ -151,7 +153,8 @@ const modes = [...document.querySelectorAll('.modes button')];
 const links = [...document.querySelectorAll('.model')];
 const [minus, plus] = document.querySelectorAll('.magnify button');
 let meshes, buffer, queued, timer, drag, view = 0;
-let yaw = INITIAL_YAW, zoom = 1;
+let yaw = INITIAL_YAW, pitch = INITIAL_PITCH, zoom = 1;
+canvas.style.touchAction = 'pinch-zoom';
 
 function draw() {
   queued = 0;
@@ -167,7 +170,7 @@ function draw() {
     buffer = {w,h,image,pixels:image.data,depth:new Float32Array(w*h)};
   }
   buffer.zoom = zoom;
-  renderMesh(meshes[view-1], yaw, buffer);
+  renderMesh(meshes[view-1], yaw, pitch, buffer);
   ctx.putImageData(buffer.image,0,0);
 }
 function repaint() {
@@ -182,6 +185,7 @@ function scale(value) {
 }
 function reset() {
   yaw = INITIAL_YAW;
+  pitch = INITIAL_PITCH;
   scale(1);
 }
 function show(index) {
@@ -198,7 +202,7 @@ function show(index) {
   links.forEach((a,i) => a.classList.toggle('showing',i+1===view));
   if (view) {
     canvas.setAttribute('aria-label', links[view-1].querySelector('strong').textContent +
-      '. Вращение стрелками влево и вправо, плюс и минус для масштаба, Home для сброса.');
+      '. Поворот и наклон стрелками, плюс и минус для масштаба, Home для сброса.');
     repaint();
   }
 }
@@ -216,11 +220,12 @@ links.forEach((link,i) => {
 canvas.addEventListener('pointerdown', e => {
   if (!e.isPrimary || e.button!==0) return;
   canvas.setPointerCapture(e.pointerId);
-  drag = {id:e.pointerId,x:e.clientX,yaw};
+  drag = {id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};
 });
 canvas.addEventListener('pointermove', e => {
   if (!drag || e.pointerId!==drag.id) return;
   yaw = drag.yaw + (e.clientX-drag.x)*Math.PI*1.35/canvas.clientWidth;
+  pitch = clampPitch(drag.pitch + (drag.y-e.clientY)*Math.PI/canvas.clientHeight);
   repaint();
 });
 canvas.addEventListener('lostpointercapture', () => { drag = null; });
@@ -229,6 +234,8 @@ canvas.addEventListener('keydown', e => {
   switch(e.key) {
     case 'ArrowLeft': yaw -= .12; break;
     case 'ArrowRight': yaw += .12; break;
+    case 'ArrowUp': pitch = clampPitch(pitch + .1); break;
+    case 'ArrowDown': pitch = clampPitch(pitch - .1); break;
     case 'Home': reset(); break;
     case '+': case '=': scale(zoom+.25); break;
     case '-': scale(zoom-.25); break;
