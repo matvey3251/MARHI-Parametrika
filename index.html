@@ -7,10 +7,11 @@
   <meta name="theme-color" content="#f9f8f5">
   <title>FORMA — Параметрический потолок · МАРХИ</title>
   <script src="theme.js?v=blue-1"></script>
-  <link rel="stylesheet" href="home.css?v=two-models">
+  <link rel="stylesheet" href="home.css?v=crystal-1">
   <script defer src="cell-layout.js"></script>
-  <script defer src="home-preview.js?v=level-orbit"></script>
-<script defer src="back.js?v=steel1"></script></head>
+  <script defer src="home-preview.js?v=crystal-1"></script>
+  <script defer src="back.js?v=steel1"></script>
+</head>
 <body><a href="#content" class="skip">Перейти к содержимому</a>
 <header class="wrap"><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 38 12 38 28 20 38 2 28 2 12Z M20 12 28 16 28 24 20 28 12 24 12 16Z M20 2V12 M38 12 28 16 M38 28 28 24 M20 38V28 M2 28 12 24 M2 12 12 16"/></svg>FORMA<span>.</span></div>
 <nav aria-label="Проект"><a class="assembly" href="connectors.html"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M2 7 12 2 22 7 12 12Z M2 12 12 17 22 12 M2 17 12 22 22 17"/></svg>Узлы и сборка</a>
@@ -22,24 +23,39 @@
 <h1>Параметрический <em>потолок</em></h1>
 <p class="lead">Настройте глубину складок и освещение, затем скачайте 3D-модель в формате STL.</p>
 </div>
-<figure aria-label="Предпросмотр потолка">
-<div class="frame">
-<div class="scene" hidden>
-  <canvas tabindex="0" aria-label="Модель потолка. Стрелки влево и вправо для поворота вокруг потолка, вверх и вниз для изменения угла обзора, плюс и минус для масштаба, Home для сброса."></canvas>
-  <span class="hint">Вращение 360°</span>
-  <span class="dimensions">1,8 × 8 м</span>
-  <button type="button" class="reset" title="Вернуть ракурс" aria-label="Вернуть ракурс">
-    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>
-  </button>
-  <div class="magnify">
-    <button type="button" aria-label="Отдалить">−</button><output aria-label="Масштаб">100%</output><button type="button" aria-label="Приблизить">+</button>
+<figure class="story" aria-label="От минерала к параметрическому потолку">
+  <div class="frame">
+    <img class="stone" src="assets/crystal.jpg" alt="Сросток красно-оранжевых шестигранных кристаллов" fetchpriority="high">
+    <img class="concept" src="assets/crystal-ceiling.jpg" alt="Ранняя концепция потолка с подсвеченными кристаллами в интерьере" hidden>
+    <canvas aria-hidden="true"></canvas>
+    <div class="captions">
+      <p>Природная форма<span>Грани кристаллов задают контур будущих ячеек.</span></p>
+      <p hidden>Ранняя концепция<span>Кристаллы разной длины образуют светящийся рельеф.</span></p>
+      <p hidden>Ячеистый потолок<span>220 ячеек Вороного со световыми вставками.</span></p>
+    </div>
+    <div class="parameters" role="group" aria-label="Параметры модели" hidden>
+      <label>Смещение аттрактора <span></span>
+        <input type="range" min="-72" max="72" step="1" value="0" aria-label="Смещение аттрактора, см">
+      </label>
+      <label>Высота волны <span></span>
+        <input type="range" min="0" max="35" step="1" value="0" aria-label="Высота волны, см">
+      </label>
+    </div>
   </div>
-</div>
-</div>
-<div class="modes" role="group" aria-label="Вид потолка" hidden>
-  <button type="button" aria-label="3D · Выступы вниз" aria-pressed="true">3D · Выступы</button>
-  <button type="button" aria-label="3D · Ниши вверх" aria-pressed="false">3D · Ниши</button>
-</div>
+  <figcaption hidden>
+    <button class="play" type="button" aria-label="Пауза">
+      <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+        <path class="pause-icon" d="M5 3h3v14H5zM12 3h3v14h-3z"/>
+        <path class="play-icon" d="M5 2l13 8L5 18Z"/>
+      </svg>
+    </button>
+    <div class="chapters" role="group" aria-label="Этапы разработки">
+      <button type="button" aria-current="step">Минерал</button>
+      <button type="button">Концепция</button>
+      <button type="button">Модель</button>
+      <button type="button">Параметры</button>
+    </div>
+  </figcaption>
 </figure>
 <section id="tools" class="choice" aria-labelledby="choose">
 <h2 class="legend" id="choose">Открыть модель<span>На разрезах помещение снизу</span></h2>
